@@ -28,10 +28,15 @@ import {
   SphereGeometry,
   Vector3,
 } from "three";
-import { facade, figure, streetProp } from "./models";
-import { Battle, Unit, alive, conscious } from "./battle";
+import { Atmosphere } from "./atmosphere";
+import type { BiomeId } from "../geoscape/biomes";
+import { Debris } from "./debris";
+import { materialAt } from "./terrain";
+import { Motion } from "./motion";
+import { facade, figure, furniture, furnitureAt, streetDetail, storefront, streetProp } from "./models";
+import { Battle, BattleEvent, Unit, conscious } from "./battle";
 import { CityStyle } from "./cityMap";
-import { CoverLook, Ground, Point, TacMap, Thing, lvl } from "./map";
+import { CoverLook, Point, TacMap, lvl } from "./map";
 import { Daylight } from "./rules";
 
 /** Sky and sun for each light: hemisphere sky and ground colours, the main light, and where it shines from. */
@@ -87,7 +92,7 @@ export class TacticalView {
   private viewZ = 0;
   private readonly wallTiles = new Map<number, { mesh: InstancedMesh; index: number; full: Matrix4 }>();
   private lowered = new Set<number>();
-  private readonly units = new Map<number, { g: Group; body: Group; target: Vector3; from: Vector3; t: number; z: number; shown: boolean }>();
+  private readonly units = new Map<number, { g: Group; motion: Motion; target: Vector3; from: Vector3; t: number; z: number; shown: boolean }>();
 
   private readonly selRing: Mesh;
   /** Where each alien was last seen, while it's out of sight. */
@@ -95,6 +100,7 @@ export class TacticalView {
   private readonly destination: Mesh<RingGeometry, MeshBasicMaterial>;
   private readonly marks: InstancedMesh;
   private readonly reachMesh: InstancedMesh;
+  private readonly debris: Debris[] = [];
   private readonly fx: { obj: Object3D; life: number; max: number }[] = [];
   private readonly tmp = new Matrix4();
   private readonly col = new Color();
@@ -104,7 +110,8 @@ export class TacticalView {
   private readonly sun = new DirectionalLight(0xb8c8ff, 1.1);
   private fogLevels = FOG;
   /** What the scene was last built with, to build it again when something is knocked down. */
-  private built: { style: CityStyle; lamps: Point[]; light: Daylight } | null = null;
+  private air?: Atmosphere;
+  private built: { seed: number; biome: BiomeId; style: CityStyle; lamps: Point[]; light: Daylight } | null = null;
 
   constructor(scene: Scene) {
     scene.add(this.root);
@@ -170,12 +177,19 @@ export class TacticalView {
    * Builds the static scenery in the fight's light. Call once per battle.
    * Returns the colour to clear the screen to, or "" for the usual night void.
    */
-  build(map: TacMap, style: CityStyle, lamps: Point[], light: Daylight = "night"): string {
+  build(map: TacMap, style: CityStyle, lamps: Point[], light: Daylight = "night", biome: BiomeId = "temperate", seed = 0): string {
     // The view keeps its own copy, so it shows walls coming down as each shot plays out, not all at
     // once when the rules have already moved on.
+    if (map !== this.map) {
+      for (const burst of this.debris.splice(0)) burst.dispose();
+    }
     this.map = map.clone();
     map = this.map;
-    this.built = { style, lamps, light };
+    this.built = { style, lamps, light, biome, seed };
+    const airTime = this.air?.elapsed ?? 0;
+    this.air?.dispose();
+    this.air = new Atmosphere(map, biome, seed, falloff);
+    this.air.update(airTime);
     const sky = SKY[light];
     this.sky.color.set(sky.sky);
     this.sky.groundColor.set(sky.ground);
@@ -265,6 +279,18 @@ export class TacticalView {
         for (let k = 0; k < 3; k++) add("debris" + k, () => new BoxGeometry(.24, .10 + k * .05, .16)
           .rotateY(k + .42).translate((k - 1) * .28, 0, k === 1 ? .24 : -.18), .05, i, new Color("#71665f"));
       }
+      if (map.thing[i] === "none") {
+        const variation = (x * 31 + y * 43 + i * 7) % 41;
+        const detail = g === "pavement" && variation < 3 ? "drain"
+          : (g === "yard" || g === "pavement" || g === "floor") && variation < 5 ? "papers" : null;
+        if (detail) add(detail, () => streetDetail(detail), .015, i, new Color());
+      } else if (map.thing[i] === "door" && g === "floor") {
+        add("mat", () => streetDetail("mat"), .014, i, new Color());
+      }
+      if (g === "floor" && map.building[i] >= 0) {
+        const interior = ["#7b5942", "#607885", "#636a5a"][map.building[i] % 3];
+        c.lerp(new Color(interior), (x + y) % 2 ? .29 : .38);
+      }
       add("floor", () => tile, -0.05, i, c);
     }
 
@@ -290,12 +316,24 @@ export class TacticalView {
         add("sill", () => new BoxGeometry(1, 0.55, 1), 0.275, i, wall.clone());
         const { x, y, z = 0 } = map.at(i);
         const upright = adjacentWall(x, y + 1, z) || adjacentWall(x, y - 1, z);
+        if (z === 0 && t === "window") {
+          const quarter = [[0, 1], [1, 0], [0, -1], [-1, 0]].findIndex(([dx, dy]) =>
+            ["pavement", "yard", "road", "verge"].includes(map.groundAt(x + dx, y + dy, 0)));
+          if (quarter >= 0) {
+            const teal = map.building[i] % 2 === 0;
+            add("awning" + quarter + teal, () => storefront(teal, quarter), 0, i, new Color());
+          }
+        }
         const span = (depth: number, h: number) => new BoxGeometry(upright ? depth : 1, h, upright ? 1 : depth);
         const axis = upright ? "Z" : "X";
         if (t === "window") add("glass" + axis, () => span(.15, WALL_H - .55), .55 + (WALL_H - .55) / 2, i,
           dark && map.lit[i] ? new Color("#ffe0a3") : glass);
         add("lintel" + axis, () => span(.24, .075), WALL_H - .038, i, metal);
-        add("mullion", () => new BoxGeometry(.17, .6, .17), .85, i, metal);
+        if (t === "window") add("mullion", () => new BoxGeometry(.17, .6, .17), .85, i, metal);
+        else for (let k = 0; k < 5; k++) {
+          add("shard" + axis + k, () => new ConeGeometry(.059, .075 + .066 * (k % 3), 3)
+            .translate(upright ? 0 : (k - 2) * .161, 0, upright ? (k - 2) * .161 : 0), .59, i, glass);
+        }
       } else if (t === "door") add("door", () => facade("door", "#875031", WALL_H * .92), 0, i, new Color());
       else if (t === "open") add("open", () => new BoxGeometry(1, 0.06, 1), 0.03, i, door.clone().multiplyScalar(0.7));
       else if (t === "tree") {
@@ -309,6 +347,11 @@ export class TacticalView {
           new Color(style.tree).offsetHSL(0, 0, ((i * 17) % 5) * 0.012),
         );
       } else if (t === "cover" && look) {
+        const kind = furnitureAt(map, i);
+        if (kind) {
+          add(kind, () => furniture(kind), 0, i, new Color());
+          continue;
+        }
         const c = COVER[look];
         const paint = look === "car" ? CAR_PAINT[i % CAR_PAINT.length] : c.color;
         add(look + paint, () => streetProp(look, paint, c.s, c.h), 0, i, new Color());
@@ -321,6 +364,7 @@ export class TacticalView {
     }
     for (const [key, g] of groups) {
       const mesh = new InstancedMesh(g.geo, new MeshLambertMaterial({ vertexColors: !!g.geo.attributes.color }), g.tiles.length);
+      mesh.name = key.slice(key.indexOf(":") + 1);
       const step = key.includes(":step") ? Number(key.slice(-1)) : -1;
       g.tiles.forEach((i, k) => {
         const p = map.at(i);
@@ -333,7 +377,6 @@ export class TacticalView {
         this.tmp.makeRotationY(turned ? Math.PI / 2 : 0).setPosition(pos);
         mesh.setMatrixAt(k, this.tmp);
         if (key.endsWith(":wall")) this.wallTiles.set(i, { mesh, index: k, full: this.tmp.clone() });
-        if (key.endsWith(":door")) mesh.name = "door";
       });
       this.levels[g.z - map.bottom].add(mesh);
       this.things.push({ mesh, tiles: g.tiles, base: g.colors });
@@ -359,7 +402,7 @@ export class TacticalView {
       shadows.setMatrixAt(count++, this.tmp.makeTranslation(pos.x + .13, pos.y, pos.z - .06));
     }
     shadows.count = count;
-    this.lights.add(shadows);
+    this.lights.add(shadows, this.air.root);
     for (const l of lamps) {
       const g = new Group();
       this.world(l, 0, g.position);
@@ -369,9 +412,11 @@ export class TacticalView {
       h.position.y = 2.25;
       g.add(p, h);
       if (dark) {
-        const pl = new Mesh(pool, poolMat);
+        const dim = (l.x + l.y) % 4 === 0;
+        const pl = new Mesh(pool, dim ? poolMat.clone() : poolMat);
         pl.position.y = .03;
-        const halo = new Sprite(glow);
+        const halo = new Sprite(dim ? glow.clone() : glow);
+        if (dim) this.air.lamp(halo.material, pl.material, l.x * .9 + l.y);
         halo.position.copy(h.position);
         halo.scale.setScalar(1.72);
         g.add(pl, halo);
@@ -407,7 +452,13 @@ export class TacticalView {
 
   /** Recolours everything for what your people can see now. */
   fog(b: Battle): void {
-    const level = (i: number) => this.fogLevels[b.visible[i] ? 2 : b.seen[i] ? 1 : 0];
+    const level = (i: number) => {
+      const light = this.fogLevels[b.visible[i] ? 2 : b.seen[i] ? 1 : 0];
+      const wear = this.map.wear[i];
+      if (!wear) return light;
+      const max = materialAt(this.map, i)?.hp ?? 1;
+      return light * (1 - .6 * Math.min(1, wear / max));
+    };
     for (const t of this.things) {
       t.tiles.forEach((i, k) => t.mesh.setColorAt(k, this.col.copy(t.base[k]).multiplyScalar(level(i))));
       t.mesh.instanceColor!.needsUpdate = true;
@@ -435,17 +486,21 @@ export class TacticalView {
    * Something on a tile took a hit or was knocked down. A break redraws the battlefield from the
    * view's copy with the tile as it is now, and throws up dust either way.
    */
-  wreck(at: Point, broke: boolean, thing: Thing, look: CoverLook | null, ground: Ground): void {
+  wreck(event: Extract<BattleEvent, { kind: "wreck" }>): void {
+    const { at, broke, thing, look, ground, amount, seen } = event;
     const i = this.map.idx(at.x, at.y, lvl(at));
-    const dust = new Mesh(new SphereGeometry(broke ? 0.75 : 0.3, 8, 6), new MeshBasicMaterial({ color: 0x9a8a74, transparent: true, depthWrite: false }));
-    this.world(at, 0.5, dust.position);
-    this.root.add(dust);
-    this.fx.push({ obj: dust, life: broke ? 0.9 : 0.4, max: broke ? 0.9 : 0.4 });
+    const glass = this.map.thing[i] === "window";
+    if (seen && !this.air?.still) {
+      const burst = new Debris(this.world(at), lvl(at), i + this.map.wear[i], glass, broke, falloff);
+      this.root.add(burst.root);
+      this.debris.push(burst);
+    }
+    this.map.wear[i] = broke ? 0 : this.map.wear[i] + amount;
     if (!broke || !this.built) return;
     this.map.thing[i] = thing;
     this.map.look[i] = look;
     this.map.ground[i] = ground;
-    this.build(this.map, this.built.style, this.built.lamps, this.built.light);
+    this.build(this.map, this.built.style, this.built.lamps, this.built.light, this.built.biome, this.built.seed);
   }
 
   // ---------- Units ----------
@@ -453,18 +508,24 @@ export class TacticalView {
   /** `size` scales the whole figure, `width` its shoulders; a `crest` marks whoever gives the orders. */
   addUnit(u: Unit, color: string, shape: { size?: number; width?: number; crest?: boolean } = {}): void {
     const g = new Group();
-    const body = new Group();
     const alien = u.side === "alien";
-    const sculpt = new Mesh(figure(alien, color, u.role === "Paramedic"),
+    const race = alien ? u.mind?.race ?? "strider" : null;
+    const motion = new Motion(race, u.id * 2.37);
+    const body = new Group();
+    body.position.y = -.565;
+    motion.torso.add(body);
+    const sculpt = new Mesh(figure(race, color, u.role === "Paramedic"),
       new MeshLambertMaterial({ vertexColors: true, emissive: alien ? 0x160911 : 0x0b0f17 }));
     body.add(sculpt);
     if (alien) {
       const eyes = new Mesh(new BoxGeometry(.31, .059, .065), new MeshBasicMaterial({ color: 0xff5346 }));
-      eyes.position.set(0, 1.39, -.254);
+      if (race === "shade") eyes.position.set(0, 1.195, -.422);
+      else if (race === "brute") eyes.position.set(0, 1.205, -.312);
+      else eyes.position.set(0, 1.415, -.288);
       body.add(eyes);
       if (shape.crest) {
         const crest = new Mesh(new ConeGeometry(.1, .36, 6), new MeshBasicMaterial({ color: 0xffd34d }));
-        crest.position.y = 1.78;
+        crest.position.y = race === "strider" ? 1.83 : 1.54;
         body.add(crest);
       }
     }
@@ -475,7 +536,7 @@ export class TacticalView {
       new MeshBasicMaterial({ color: alien ? "#ff6456" : color }));
     facing.position.set(0, .105, -.49);
     facing.name = "facing";
-    g.add(body, shadow, facing);
+    g.add(motion.root, shadow, facing);
     g.scale.set(shape.width ?? 1, shape.size ?? 1, shape.width ?? 1);
     this.root.add(g);
     if (u.side === "alien") {
@@ -487,8 +548,8 @@ export class TacticalView {
     }
     const pos = this.world(u);
     g.position.copy(pos);
-    this.units.set(u.id, { g, body, target: pos.clone(), from: pos.clone(), t: 1, z: lvl(u), shown: true });
-    this.pose(u);
+    this.units.set(u.id, { g, motion, target: pos.clone(), from: pos.clone(), t: 1, z: lvl(u), shown: true });
+    this.pose(u, true);
   }
 
   clearUnits(): void {
@@ -508,20 +569,16 @@ export class TacticalView {
   }
 
   /** Stance, facing and death, straight from the unit's state. */
-  pose(u: Unit): void {
+  pose(u: Unit, instant = false): void {
     const v = this.units.get(u.id);
     if (!v) return;
     v.g.rotation.y = -(u.facing * Math.PI) / 4;
-    v.body.scale.y = u.kneeling ? 0.68 : 1;
+    v.motion.stance(!!u.kneeling, !conscious(u), instant);
     v.g.getObjectByName("facing")!.visible = conscious(u);
-    if (!conscious(u)) {
-      v.body.rotation.x = Math.PI / 2;
-      v.body.position.set(0, 0.2, 0);
-      v.body.traverse((o) => {
-        if (o instanceof Mesh && o.material instanceof MeshLambertMaterial) o.material.color.multiplyScalar(alive(u) ? 0.8 : 0.45);
-      });
-      v.body.userData.down = true;
-    }
+  }
+
+  hit(id: number): void {
+    this.units.get(id)?.motion.hit();
   }
 
   stepTo(id: number, p: Point, facing: number): void {
@@ -556,8 +613,7 @@ export class TacticalView {
       v.g.position.copy(v.target);
       v.t = 1;
       v.z = lvl(u);
-      if (!conscious(u) && !v.body.userData.down) this.pose(u);
-      else if (conscious(u)) this.pose(u);
+      this.pose(u);
       v.shown = u.side === "human" || b.isSeen(u) || !conscious(u);
       v.g.visible = v.shown && this.inSight(v.g.position, v.z);
       const ghost = this.ghosts.get(u.id);
@@ -664,12 +720,23 @@ export class TacticalView {
     this.lowered = next;
   }
 
-  update(dt: number, camera: Vector3): void {
+  update(dt: number, camera: Vector3, speed = 1): void {
     this.cutaway(camera);
+    if (this.viewZ >= 0) this.air?.update(dt);
     for (const v of this.units.values()) {
-      if (v.t >= 1) continue;
-      v.t = Math.min(1, v.t + dt / 0.14);
-      v.g.position.lerpVectors(v.from, v.target, v.t);
+      if (v.t < 1) {
+        v.t = Math.min(1, v.t + dt * speed / .14);
+        v.g.position.lerpVectors(v.from, v.target, v.t);
+      }
+      v.motion.update(dt * speed, v.t);
+    }
+    for (let i = this.debris.length - 1; i >= 0; i--) {
+      const burst = this.debris[i];
+      burst.root.visible = burst.level <= this.viewZ;
+      if (!burst.update(dt * speed)) {
+        burst.dispose();
+        this.debris.splice(i, 1);
+      }
     }
     for (let k = this.fx.length - 1; k >= 0; k--) {
       const f = this.fx[k];

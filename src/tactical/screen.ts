@@ -1,3 +1,4 @@
+import { furnitureAt } from "./models";
 import type { Gender } from "./gender";
 import { Deeds, emptyDeeds, fightLine } from "./deeds";
 import type { Profile } from "./attributes";
@@ -234,7 +235,9 @@ function structure(i: number, breach?: number): string {
   if (!m) return "";
   const left = hpLeft(battle!.map, i)!;
   const note = breach === undefined ? "" : breach < m.tough ? ` <span class="bad">too tough for this gun</span>` : ` <span class="dim">can break it</span>`;
-  return `<b>${m.name}</b> ${left}/${m.hp} <span class="dim">${TOUGH_NAMES[m.tough]}</span>${note}`;
+  const kind = furnitureAt(battle!.map, i);
+  const name = kind ? kind.charAt(0).toUpperCase() + kind.slice(1) : m.name;
+  return `<b>${name}</b> ${left}/${m.hp} <span class="dim">${TOUGH_NAMES[m.tough]}</span>${note}`;
 }
 
 function defaultHint(): string {
@@ -390,13 +393,9 @@ function apply(e: BattleEvent): number {
       view.openDoor(e.at);
       return 0;
     case "wreck": {
-      if (!e.seen) {
-        // You hear it come down, and find the gap when you get there.
-        if (e.broke) view.wreck(e.at, e.broke, e.thing, e.look, e.ground);
-        return 0;
-      }
-      view.wreck(e.at, e.broke, e.thing, e.look, e.ground);
-      if (e.broke) view.fog(b);
+      view.wreck(e);
+      if (e.broke || e.amount) view.fog(b);
+      if (!e.seen) return 0;
       floater(view.world(e.at), e.amount ? `−${e.amount}` : "no effect", "terrain");
       return e.broke ? 0.3 : 0.1;
     }
@@ -411,6 +410,7 @@ function apply(e: BattleEvent): number {
       if (pos && (u.side === "human" || b.isSeen(u) || e.dead || e.out)) {
         floater(pos, e.stun ? `STUN ${e.amount}` : e.amount ? `−${e.amount}` : "0", e.stun ? "stun" : u.side);
       }
+      if (e.amount > 0) view.hit(u.id);
       if (e.dead || e.out) view.pose(u);
       return 0.35;
     }
@@ -1046,7 +1046,7 @@ function skipToEnd() {
 /** Builds the battlefield in the light the fight is fought in. */
 function buildScene() {
   const p = host!.prologue;
-  const clear = view.build(battle!.map, p.style, p.lights, p.light);
+  const clear = view.build(battle!.map, p.style, p.lights, p.light, p.biome, p.seed);
   renderer.setClearColor(new Color(clear || token("--void")));
 }
 
@@ -1376,7 +1376,7 @@ function frame(now: number) {
   if (root.hidden) return;
   if (battle) pump(dt);
   cam.update(dt);
-  view.update(dt, camera.position);
+  view.update(dt, camera.position, auto ? speed : 1);
   placeFloaters(dt);
   renderer.render(scene, camera);
 }

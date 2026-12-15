@@ -1,6 +1,7 @@
+import type { RaceId } from "./aliens";
 import { BoxGeometry, BufferGeometry, Color, CylinderGeometry, Float32BufferAttribute, SphereGeometry } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import type { CoverLook } from "./map";
+import type { CoverLook, TacMap } from "./map";
 
 /** Bake each miniature into one geometry so its details share a draw call. */
 class Model {
@@ -84,36 +85,133 @@ export function facade(kind: "wall" | "door", paint: string, height: number) {
   return m.finish();
 }
 
-export function figure(alien: boolean, uniform: string, medic: boolean) {
+export function figure(race: RaceId | null, uniform: string, medic: boolean) {
+  if (race) return alienFigure(race, uniform);
   const m = new Model();
-  const dark = alien ? "#283145" : "#253649";
-  const skin = alien ? uniform : "#cb9776";
+  const dark = "#253649";
+  const skin = "#cb9776";
   for (const side of [-1, 1]) {
-    const stride = side * .066;
-    m.box(dark, .138, .48, .16, side * .103, .325, stride);
-    m.box(rubber, .155, .15, .23, side * .103, .086, stride - .025);
     m.box(uniform, .134, .265, .18, side * .235, .89, 0);
     m.box(dark, .125, .14, .31, side * .22, .77, -.12);
     m.box(skin, .11, .112, .12, side * .208, .77, -.29);
-    m.box(alien ? "#83ebd6" : trim, .14, .05, .184, side * .235, .93, 0);
+    m.box(trim, .14, .05, .184, side * .235, .93, 0);
   }
   m.part(new CylinderGeometry(.235, .173, .53, 8), uniform, 0, .804, 0);
   m.box(dark, .38, .1, .32, 0, .58, 0);
   m.box(dark, .31, .39, .14, 0, .845, .177);
   m.box(uniform, .27, .21, .07, 0, .86, .256);
-  if (alien) {
-    m.part(new SphereGeometry(.23, 10, 7).scale(1, 1.32, 1.1), skin, 0, 1.325, -.05);
-    for (const sign of [-1, 1]) {
-      m.part(new CylinderGeometry(.038, .095, .45, 6).rotateX(.55), dark, sign * .15, 1.165, .235);
+  m.part(new SphereGeometry(.163, 10, 7), skin, 0, 1.19, -.02);
+  m.part(new SphereGeometry(.183, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), uniform, 0, 1.225, -.012);
+  m.box(dark, .31, .044, .22, 0, 1.23, -.135);
+  m.box(rubber, .078, .08, .47, .174, .82, -.35);
+  if (medic) {
+    m.box("#d83f38", .18, .025, .054, 0, 1.41, 0);
+    m.box("#d83f38", .054, .025, .18, 0, 1.41, 0);
+  }
+  return m.finish();
+}
+
+/** Interior variants occupy the same tile as the existing bench or crate. */
+type Furniture = "desk" | "sofa" | "shelves";
+
+export function furnitureAt(map: TacMap, i: number): Furniture | undefined {
+  if (map.ground[i] !== "floor") return;
+  if (map.look[i] === "bench") return "sofa";
+  if (map.look[i] === "crate") return i % 3 === 1 ? "shelves" : "desk";
+}
+
+export function furniture(kind: Furniture) {
+  const m = new Model();
+  if (kind === "desk") {
+    m.box("#c09164", .94, .07, .56, 0, .46, 0);
+    for (const side of [-1, 1]) m.box("#654936", .195, .43, .49, side * .342, .215, 0);
+    m.box(steel, .055, .164, .05, .145, .565, -.12);
+    m.box(rubber, .39, .24, .05, .145, .69, -.12);
+    m.box("#77bfcc", .35, .201, .012, .145, .69, -.091);
+    m.box(steel, .27, .023, .117, .145, .51, .112);
+    m.part(new BoxGeometry(.19, .028, .24).rotateY(.36), "#e4dabd", -.26, .51, .09);
+  } else if (kind === "sofa") {
+    m.box("#29383e", .89, .19, .56, 0, .138, 0);
+    m.box("#467881", .88, .425, .15, 0, .399, -.23);
+    for (const side of [-1, 1]) {
+      m.box("#73a59e", .33, .105, .44, side * .174, .276, .07);
+      m.box("#416877", .105, .3, .535, side * .409, .3, .01);
     }
   } else {
-    m.part(new SphereGeometry(.163, 10, 7), skin, 0, 1.19, -.02);
-    m.part(new SphereGeometry(.183, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), uniform, 0, 1.225, -.012);
-    m.box(dark, .31, .044, .22, 0, 1.23, -.135);
-    m.box(rubber, .078, .08, .47, .174, .82, -.35);
-    if (medic) {
-      m.box("#d83f38", .18, .025, .054, 0, 1.41, 0);
-      m.box("#d83f38", .054, .025, .18, 0, 1.41, 0);
+    m.box("#643e30", .845, .803, .3, 0, .402, -.083);
+    for (let j = 0; j < 3; j++) {
+      m.box("#cf9c68", .89, .048, .47, 0, .083 + .34 * j, 0);
+      if (j < 2) for (let b = 0; b < 6; b++) {
+        const h = .165 + ((b + j) % 3) * .05;
+        m.box(["#bb753b","#579899","#b34433","#e0c798"][(b + j) % 4], .095, h, .15,
+          -.32 + b * .125, .105 + .34 * j + h / 2, .14);
+      }
+    }
+  }
+  return m.finish();
+}
+
+/** Local +Z faces the street. Striped canvas and a small illuminated fascia. */
+export function storefront(teal: boolean, quarter: number) {
+  const m = new Model();
+  const accent = teal ? "#36c4bc" : "#d54837";
+  for (let j = 0; j < 7; j++) {
+    const x = (j - 3) / 7;
+    const color = j % 2 ? "#ffdc9c" : accent;
+    m.part(new BoxGeometry(1 / 7, .036, .575).rotateX(.31), color, x, 1.015, .388);
+    m.box(color, 1 / 7, .104, .046, x, .886, .65);
+  }
+  m.box(rubber, .96, .195, .115, 0, 1.14, .1);
+  m.box(accent, .855, .115, .02, 0, 1.14, .163);
+  for (const x of [-.31, -.165, -.024, .155, .26]) m.box("#fff3c4", .072, .08, .018, x, 1.14, .176);
+  return m.finish().rotateY(quarter * Math.PI / 2);
+}
+
+export function streetDetail(kind: "drain" | "papers" | "mat") {
+  const m = new Model();
+  if (kind === "drain") {
+    m.box("#162432", .39, .012, .64, .163, 0, 0);
+    for (let i = -3; i <= 3; i++) m.box(steel, .37, .012, .031, .163, .009, i * .084);
+  } else if (kind === "papers") {
+    for (let i = 0; i < 4; i++) m.part(new BoxGeometry(.132, .006, .181).rotateY(1.26 * i),
+      ["#e4d0ab", "#9fa9b1", "#af6747", "#c2b99e"][i], .26 * Math.sin(i * 2), i * .003, .29 * Math.cos(i * 2));
+  } else {
+    m.box("#663836", .94, .008, .86, 0, 0, 0);
+    for (const x of [-.38,.38]) m.box("#cd9a58", .042, .008, .84, x, .006, 0);
+  }
+  return m.finish();
+}
+
+function alienFigure(race: RaceId, color: string) {
+  const m = new Model();
+  const plate = "#30394c";
+  const brute = race === "brute";
+  const shade = race === "shade";
+  m.part(new CylinderGeometry(brute ? .316 : .174, brute ? .226 : .113, .55, 7), plate, 0, .806, 0);
+  if (brute) {
+    m.part(new SphereGeometry(.264, 8, 6).scale(1, .84, .96), color, 0, 1.19, -.102);
+    for (let i = 0; i < 3; i++) m.box(color, .49 + .04 * i, .11, .5, 0, .705 + .132 * i, 0);
+    for (const sign of [-1, 1]) {
+      m.part(new SphereGeometry(.19, 7, 5), color, sign * .31, 1.006, .012);
+      m.box(plate, .195, .44, .2, sign * .321, .768, -.037);
+      m.box("#bb663e", .23, .18, .27, sign * .32, .618, -.175);
+      m.part(new CylinderGeometry(.026, .094, .27, 6).rotateZ(-sign * .31), trim, sign * .341, 1.206, .032);
+    }
+  } else if (shade) {
+    m.part(new SphereGeometry(.285, 8, 6).scale(1, .93, 1.22), color, 0, 1.17, -.112);
+    m.part(new CylinderGeometry(.21, .345, .57, 7), "#435c86", 0, .766, .026);
+    for (const sign of [-1, 1]) {
+      m.part(new CylinderGeometry(.006, .102, .668, 5).rotateX(.69).rotateZ(-.54 * sign),
+        color, sign * .255, 1.215, .214);
+      m.part(new CylinderGeometry(.074, .033, .524, 6).rotateX(.69), "#799dcc", sign * .235, .78, -.17);
+    }
+  } else {
+    m.part(new CylinderGeometry(.09, .125, .32, 6), color, 0, 1.16, 0);
+    m.part(new SphereGeometry(.226, 10, 7).scale(1, 1.39, 1.15), color, 0, 1.4, -.061);
+    for (const sign of [-1, 1]) {
+      m.part(new CylinderGeometry(.074, .052, .594, 6).rotateX(.25), color, sign * .205, .786, -.053);
+      m.part(new CylinderGeometry(.059, .031, .332, 6).rotateX(1.88), plate, sign * .197, .565, -.286);
+      m.part(new CylinderGeometry(.018, .059, .457, 5).rotateX(.88), color, sign * .121, 1.166, .227);
     }
   }
   return m.finish();
