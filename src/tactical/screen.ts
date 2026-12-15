@@ -1344,8 +1344,9 @@ export function openCombat(h: CombatHost): void {
   view.sync(battle);
   refreshLevels();
   cam.bounds = battle.map.w / 2;
+  cam.yaw = cam.targetYaw = 30;
   // Portrait screens get closer in, or the people are specks.
-  cam.distance = cam.targetDistance = canvas.clientWidth < canvas.clientHeight ? 15 : 22;
+  cam.distance = cam.targetDistance = canvas.clientWidth < canvas.clientHeight ? 15 : 18;
   selected = null;
   nextUnit();
   if (selected) {
@@ -1375,7 +1376,7 @@ function frame(now: number) {
   if (root.hidden) return;
   if (battle) pump(dt);
   cam.update(dt);
-  view.update(dt);
+  view.update(dt, camera.position);
   placeFloaters(dt);
   renderer.render(scene, camera);
 }

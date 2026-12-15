@@ -339,3 +339,65 @@
 }
 /* The card is a button, so it doesn't take the combat buttons' look. */
 #contactCard { background: var(--panel); border: 1px solid var(--alert); padding: 0; font-size: 12px; letter-spacing: 0.04em; }
+
+/* Combat HUD. Keep the cool glass separate from the bright action indicators. */
+.combat {
+  --dim: #9db5c3;
+  --ink: #e6f2f6;
+  --coast: #7ddac9;
+  --line: #87b6c545;
+  --amber: #ffbf55;
+  --panel: rgba(8, 19, 32, .92);
+}
+.combat .hud {
+  background: linear-gradient(130deg, rgba(17, 36, 52, .94), rgba(5, 15, 27, .94));
+  border-color: #7cb4c44d;
+  box-shadow: inset 0 1px #bedffc16, 0 5px 18px #01081459;
+  border-radius: 5px;
+  letter-spacing: .012em;
+}
+.combat button { border-radius: 3px; background-color: #a7dcec08; }
+.combat button:focus-visible { outline: 2px solid #d1ffff; outline-offset: 1px; }
+.combat button:disabled { color: #869bab; opacity: .66; }
+.combat .mission, .combat .unitpanel { border-top: 2px solid var(--amber); }
+.combat .mission h2 { color: var(--coast); font-weight: 600; }
+.combat .mission .row { border-block: 1px solid var(--line); padding: 5px 0; }
+.combat #turnNo { font-weight: 700; color: var(--amber); }
+.combat .objectives { font: 13px/1.35 var(--display); }
+.combat .objectives li::marker { color: var(--amber); }
+.combat .unitpanel .stats { width: auto; line-height: 1.35; }
+.combat .unitface { border-radius: 3px; border-color: #ffbf558c; }
+.combat .who { row-gap: 3px; }
+.combat .who b { font-size: 16px; letter-spacing: .025em; }
+.combat #unitGear { font-size: 11px; }
+.combat .bar i { border: 0; border-radius: 1px; overflow: hidden; background: #233b4c; }
+.combat .bar em { background-image: repeating-linear-gradient(90deg, transparent 0 15px, #07182850 15px 16px); }
+.combat .bar > span:last-child { text-align: right; min-width: 45px; font-size: 11px; }
+.combat .bar.hp em { background-color: #fb8068; }
+.combat .bar.mo em { background-color: #74acfc; }
+.combat .log { border-left: 2px solid var(--coast); }
+.combat #roster .member.on { background: linear-gradient(90deg, #ffbf5524, #ffbf5508); box-shadow: inset 3px 0 var(--amber); }
+.combat #roster .member.on .meta { color: #f2dfb8; }
+.combat .camctl .levels { padding: 0; }
+@media (min-width: 721px) and (min-height: 501px) {
+  .combat .squad { padding: 8px; max-height: 50vh; overflow-y: auto; touch-action: pan-y; }
+  .combat #roster .member { grid-template-columns: 36px 1fr; padding: 5px 8px; }
+  .combat #roster .nm { font-size: 13px; letter-spacing: .015em; }
+  .combat #roster .meta { font-size: 11px; letter-spacing: .02em; }
+  .combat #roster img.swatch { width: 34px; height: 34px; border-radius: 3px; }
+  .combat .unitpanel { width: min(560px, calc(100% - 465px)); min-width: 0; }
+  .combat .actions button, .combat .turnbar button { padding: 7px 6px; font-size: 12px; letter-spacing: .015em; }
+  .combat .camctl { display: grid; grid-template-columns: repeat(4, 32px) 48px; padding: 8px; }
+  .combat .camctl .levels { grid-column: 1 / -1; margin: 0; justify-content: space-between; }
+  .combat .camctl button { font-size: 15px; }
+  .combat .camctl .camaction { font-size: 10px; }
+  .combat .mission { max-height: calc(100% - 190px); overflow-y: auto; touch-action: pan-y; }
+}
+@media (min-width: 721px) and (max-width: 1100px) and (min-height: 501px) {
+  .combat .unitpanel { left: 16px; translate: none; width: min(560px, calc(100% - 295px)); }
+  .combat .unitpanel .stats { display: none; }
+  .combat .mission { max-height: calc(100% - var(--panel-h, 205px) - 66px); }
+}
+@media (min-width: 1101px) and (max-width: 1220px) {
+  .combat .log { width: 205px; }
+}
