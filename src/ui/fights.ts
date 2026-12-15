@@ -49,7 +49,7 @@ export function ambushDialog(host: FightHost): { check(): void } {
     const vented = campaign.vented();
     const team = run.team.map((id) => ({ ...campaign.staff.find((p) => p.id === id)!, vented }));
     if (run.fightSeed === undefined) {
-      run.fightSeed = Math.floor(Math.random() * 2 ** 31);
+      run.fightSeed = Math.floor(campaign.rand() * 2 ** 31);
       host.persist();
     }
     const force = rollForce(run.fightSeed, !!run.call);
@@ -91,7 +91,7 @@ export function ambushDialog(host: FightHost): { check(): void } {
     const team = run.team.map((id) => ({ ...campaign.staff.find((p) => p.id === id)!, vented }));
     host.leaveGlobe();
     const sighting = run.call ? { caller: run.call.caller, place: run.call.place, hours: (run.arrive! - run.call.at) / HOUR_MS } : undefined;
-    const seed = run.fightSeed ?? Math.floor(Math.random() * 2 ** 31);
+    const seed = run.fightSeed ?? Math.floor(campaign.rand() * 2 ** 31);
     const race = rollForce(seed, !!run.call).race;
     const knowledge = campaign.knowledge(race);
     // The fight is fought in whatever light the globe shows there right now.
@@ -127,7 +127,7 @@ export function ambushDialog(host: FightHost): { check(): void } {
 /** The opening battle: one night in a city, hunted by a single alien. Whoever gets out becomes your first staff. */
 export function playPrologue(host: FightHost): void {
   const { campaign } = host;
-  const seed = Math.floor(Math.random() * 2 ** 31);
+  const seed = Math.floor(campaign.rand() * 2 ** 31);
   const city = prologueCity(seed);
   host.leaveGlobe();
   const back = () => {

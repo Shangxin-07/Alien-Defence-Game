@@ -217,3 +217,17 @@ describe("kit in the campaign", () => {
     expect(copy.places.some((p) => p.kind === "police")).toBe(true);
   });
 });
+
+it("awards a first win on replay exactly once, even across reloads", () => {
+  const c = camp();
+  const result = { city: "London", survivors: 2, turns: 4 };
+  c.recordPrologue({ ...result, outcome: "skipped", recovered: [] });
+  const win = { ...result, outcome: "killed" as const, recovered: ["Plasma pistol"] };
+  c.recordPrologue(win);
+  c.enlist([person("Extra")]);
+  expect(c.armoury.plasmaPistol).toBe(1);
+  const copy = Campaign.load(c.save());
+  copy.recordPrologue(win);
+  expect(copy.armoury.plasmaPistol).toBe(1);
+  expect(copy.staff).toHaveLength(2);
+});

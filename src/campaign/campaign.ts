@@ -1,7 +1,9 @@
+import { dailyCare } from "./care";
+import { advanceTravel } from "./travel";
 import { genderFor } from "../tactical/gender";
 import { Duty, Hold, allowedJob, dutyClash, dutyOf, jobDuty } from "./allocation";
 import {
-  ArmourId, GEAR, GUNS, GearId, GunId, Kit, MEDIKIT_COST, MEDIKIT_RESTOCK, Quarters, Request, Stores, defaultRequest, arrivalKit, emptyStores, kitWarnings,
+  ArmourId, GEAR, GUNS, GearId, GunId, Kit, MEDIKIT_COST, Quarters, Request, Stores, defaultRequest, arrivalKit, emptyStores, kitWarnings,
   legacyKit, noKit, outfit, rollArms, usable,
 } from "./armoury";
 import { BaseLayout, Builder, Item, Site } from "../base/layout";
@@ -13,23 +15,23 @@ import {
   MEDICINE_DAYS, Pledge, RECRUIT_LOYALTY, STEAL_BELOW, rollCandidate, rollDrifter,
 } from "./recruit";
 import {
-  MAX_RECRUITERS, MAX_SEARCHERS, DESERT_AFTER, DESERT_CHANCE, MAX_RUN_DAYS, MAX_TEAM, MEDICINE_HEAL, Material, Place, RATION, Run, SEARCH_CHANCE,
+  MAX_RECRUITERS, MAX_SEARCHERS, DESERT_AFTER, DESERT_CHANCE, MAX_RUN_DAYS, MAX_TEAM, Material, Place, RATION, Run, SEARCH_CHANCE,
   MARKET_EASE, MARKET_RISE, START_SUPPLIES, SiteId, Supplies, Traded, addSupplies, isEmpty, marketCost, placeless, rollPlace, runWhere, startPlaces, dayLoot, dayRisk, describeSupplies, emptySupplies,
 } from "./scavenge";
 import { ROOMS } from "../base/rooms";
 import {
-  CALL_CHANCE, CAR_SCRAP, CAR_SEATS, CAR_WORK, Call, HOUR_MS, MAX_MECHANICS, SIGHTING_LOYALTY, SIGHTING_SCRAP, TRAIL_HOURS, Travel, Vehicle,
-  carName, freshness, rollCall, travelHours, tripFuel,
+  CALL_CHANCE, CAR_SCRAP, CAR_SEATS, CAR_WORK, Call, HOUR_MS, MAX_MECHANICS, SIGHTING_LOYALTY, SIGHTING_SCRAP, Travel, Vehicle,
+  carName, rollCall, travelHours, tripFuel,
 } from "./sightings";
 import { Job, LAB_BONUS, LIAISON, Person, buildSkill, fitToWork, profileOf, settle, workPace } from "./staff";
 import { Lab, PROJECTS, Project, ResearchState, VENTS, blocker, project } from "./tech";
 import { Habits, adaptNews, learn, noHabits, observe } from "../tactical/adapt";
 import type { RaceId } from "../tactical/aliens";
 import type { Outcome, Tally } from "../tactical/battle";
-import { hashText } from "../tactical/random";
+import { hashText, RandomStream } from "../tactical/random";
 import { SavedCampaign, restore, toSave } from "./save";
 import { Departed, ServiceRecord, newRecord } from "./record";
-import { askShare, findShare, lookout, nursing, priceShare, recruitOdds, riskShare, talk } from "../tactical/attributes";
+import { askShare, findShare, lookout, priceShare, recruitOdds, riskShare, talk } from "../tactical/attributes";
 import { PERKS, PerkId } from "../tactical/perks";
 import { learnedPoints, perksEarned, rollOffer } from "./perks";
 import { CAR_FIXED, Change, DAY_PRACTICE, HAGGLED, MET, NURSED, PLACE_FOUND, Practice, RECRUITED, RUN_DAY, describeChanges, fightPractice, grow, growthDice, rollCeiling, scars } from "./growth";
@@ -176,12 +178,18 @@ export class Campaign {
   /** The day being worked through, while the clock runs over several. */
   private today = 0;
   /** Dice for runs and hunger. Swappable so tests can fix them. */
-  rand: () => number = Math.random;
+  readonly random = new RandomStream(Math.floor(Math.random() * 2 ** 32));
+  rand: () => number = this.random.next;
 
   /** Records the prologue. A replay never throws away a better result. */
   recordPrologue(r: PrologueRecord): void {
     if (prologueWon(this.prologue) && !prologueWon(r)) return;
     if (this.prologue?.outcome === "captured" && r.outcome === "killed") return;
+    const reward = GEAR.plasmaPistol.name;
+    if (r.recovered.includes(reward) && !this.prologue?.recovered.includes(reward)) {
+      this.stock(["plasmaPistol"]);
+      if (this.staff.length) this.quartermaster();
+    }
     this.prologue = r;
   }
 
@@ -482,37 +490,6 @@ export class Campaign {
     run.repair = true;
     run.daysLeft = this.repairDays(team);
     return run;
-  }
-
-  /**
-   * Moves sighting responses on to `until`: arrivals, trails gone cold, teams home. Returns true,
-   * with the clock set to the moment, when a team finds the alien still there.
-   */
-  private travel(until: number): boolean {
-    for (let i = this.calls.length - 1; i >= 0; i--) {
-      const call = this.calls[i];
-      if (until - call.at > TRAIL_HOURS * HOUR_MS) this.calls.splice(i, 1);
-      else if (!call.heard && call.at <= until) {
-        call.heard = true;
-        this.news.push(`${call.caller} has seen something ${call.place}, ${call.km} km away`);
-      }
-    }
-    const out = this.runs.filter((r) => r.call && !r.ambush).sort((a, b) => (a.arrived ? a.back! : a.arrive!) - (b.arrived ? b.back! : b.arrive!));
-    for (const run of out) {
-      if (!run.arrived && run.arrive! <= until) {
-        run.arrived = true;
-        if (this.rand() < freshness(run.call!, run.arrive!)) {
-          run.ambush = true;
-          this.time = Math.max(this.time, run.arrive!);
-          this.news.push(`It's still there, ${run.call!.place}`);
-          return true;
-        }
-        run.back = run.arrive! + travelHours(run.call!.km, run.by!) * HOUR_MS;
-        this.news.push(`Nothing ${run.call!.place} by the time they got there`);
-      }
-      if (run.arrived && run.back! <= until) this.endRun(run);
-    }
-    return false;
   }
 
   /** What the next lot of `n` costs on the black market. */
@@ -1025,8 +1002,6 @@ export class Campaign {
       record.how = city ? `There in ${city} on the first night` : "There on the first night";
       this.gone.push({ id: 0, name: f.name, role: f.role, day: this.day, died: true, how: city ? `Killed in ${city} on the first night` : "Killed on the first night", record });
     }
-    // The Hunter's gun, if it came home.
-    if (this.prologue?.recovered.includes(GEAR.plasmaPistol.name)) this.stock(["plasmaPistol"]);
     this.quartermaster();
   }
 
@@ -1135,26 +1110,7 @@ export class Campaign {
       if (job === "construction" && p.base !== null) this.improve(p, scale(DAY_PRACTICE.construction, workPace(p)), "construction");
     }
     this.eat();
-    // Whoever at home knows most about medicine looks after the wounded.
-    const nurse = this.staff.filter((p) => !p.away && fitToWork(p) && p.skills).sort((a, b) => b.skills!.medicine - a.skills!.medicine)[0];
-    for (const p of this.staff) {
-      if (p.hunger) continue;
-      let heal = 1;
-      // Medicine goes to whoever is too hurt to work, while it lasts.
-      if (!fitToWork(p) && !p.away && this.supplies.medicine > 0) {
-        this.supplies.medicine--;
-        heal += nurse ? nursing(profileOf(nurse)) : MEDICINE_HEAL - 1;
-        if (nurse) this.improve(nurse, NURSED, `nursed:${p.id}`);
-      }
-      p.health = Math.min(p.stats.health, p.health + heal);
-    }
-    // Used medikits get restocked at home, after the wounded have had their share.
-    for (const p of this.staff) {
-      const k = p.kit;
-      if (p.away || !k || k.medkit === null || k.medkit >= GEAR.medkit.tool!.uses || this.supplies.medicine < MEDIKIT_RESTOCK) continue;
-      this.supplies.medicine -= MEDIKIT_RESTOCK;
-      k.medkit = GEAR.medkit.tool!.uses;
-    }
+    dailyCare(this.staff, this.supplies, (nurse, p) => this.improve(nurse, NURSED, `nursed:${p.id}`));
     this.keepPromises(day);
     this.disloyal();
     for (let i = this.candidates.length - 1; i >= 0; i--) if (this.candidates[i].until < day) this.candidates.splice(i, 1);
@@ -1265,7 +1221,8 @@ export class Campaign {
     while (this.time < time && !this.ambush) {
       const boundary = CAMPAIGN_START + (this.day + 1) * DAY_MS;
       const step = Math.min(time, boundary);
-      if (this.travel(step)) break;
+      const interrupted = advanceTravel(this, step, run => this.endRun(run));
+      if (interrupted && this.time < boundary) break;
       this.time = step;
       if (step === boundary) done.push(...this.workDay(this.day));
     }

@@ -762,7 +762,7 @@ function placeFloaters(dt: number) {
 }
 
 // ---------- Briefing and results ----------
-function modal(title: string, body: string, buttons: { label: string; go?: boolean; run: () => void }[]) {
+function modal(title: string, body: string, buttons: { label: string; go?: boolean; keepOpen?: boolean; run: () => void }[]) {
   $("modalTitle").textContent = title;
   $("modalBody").innerHTML = body;
   const box = $("modalButtons");
@@ -773,7 +773,7 @@ function modal(title: string, body: string, buttons: { label: string; go?: boole
     el.textContent = b.label;
     if (b.go) el.className = "go";
     el.addEventListener("click", () => {
-      $("combatModal").hidden = true;
+      if (!b.keepOpen) $("combatModal").hidden = true;
       b.run();
     });
     box.appendChild(el);
@@ -820,6 +820,7 @@ function brief(p: Prologue) {
        </ul>
      </details>`,
     [
+      { label: "Saves", keepOpen: true, run: () => $("openSaves").click() },
       { label: "Skip the prologue", run: () => host?.skip() },
       { label: "Begin", go: true, run: () => banner("Turn 1") },
     ],

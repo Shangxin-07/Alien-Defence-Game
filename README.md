@@ -103,6 +103,23 @@ surface plus three underground.
 - **Brutal economics**: digging deeper costs more, construction takes days, and demolition
   refunds nothing. The base saves in the browser.
 
+## Saving and recovery
+
+Open **Saves** in the prologue briefing or on the geoscape. **Save now** records the
+current campaign in this browser. **Restore backup** offers the previous distinct
+checkpoint. Check the date, time and staff count before confirming. A checkpoint
+records the campaign, so an interrupted battle restarts at the encounter.
+
+Use **Export file** before moving to another device, browser or address, or to keep a
+checkpoint indefinitely. Use **Import file** to load that JSON file. If a stored save
+cannot be read, automatic writes stop. Download the original data before choosing a
+replacement. If another tab has changed the save, export any progress you want to
+keep and reload before continuing.
+
+The clock pauses while Saves or Sightings is open. Check the food estimate in the
+base header before skipping ahead. It counts full days at the current headcount,
+without assuming any future harvests or scavenging.
+
 ## Running it
 
 Needs Node 20 or newer.
@@ -146,6 +163,8 @@ How the code fits together, and where to put a new feature, is in
   markers and camera controls
 - `src/campaign/campaign.ts`: the campaign: shared clock and funds, site surveys, founding bases, staff, research
 - `src/campaign/save.ts`: the save format, and upgrading saves from older versions
+- `src/campaign/storage.ts` and `src/ui/saves.ts`: checkpoints, recovery and file transfers
+- `src/campaign/travel.ts` and `src/campaign/care.ts`: timed responses and daily healing
 - `src/campaign/staff.ts`: people, jobs and the research projects
 - `src/campaign/allocation.ts`: duties and how firmly someone is held to them
 - `src/campaign/armoury.ts`: guns, armour and kit, loadout requests, the quartermaster and kit warnings

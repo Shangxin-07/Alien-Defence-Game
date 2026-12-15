@@ -14,6 +14,7 @@ export interface BaseHost {
   layout: BaseLayout;
   /** The campaign date, for the header. */
   date(): string;
+  foodDays(): number;
   /** Runs the campaign clock on; returns what finished building in any base. */
   wait(days: number): { base: string; item: Item }[];
   /** Called after every change the player makes. */
@@ -381,6 +382,10 @@ function updateHead() {
   document.documentElement.style.setProperty("--head-h", `${$("head").offsetHeight}px`);
   $("day").textContent = host?.date() ?? String(layout.day);
   const next = layout.nextCompletion();
+  const days = host?.foodDays() ?? Infinity;
+  const food = $("baseFood");
+  food.textContent = Number.isFinite(days) ? days + (days === 1 ? " day" : " days") : "—";
+  food.style.color = days < Math.max(3, next ?? 0) ? "var(--alert)" : "";
   ($("waitNext") as HTMLButtonElement).disabled = !next;
   $("waitNext").textContent = next ? `Skip ${next}d` : layout.stats().building ? "Nobody building" : "Nothing building";
 }

@@ -1,4 +1,6 @@
 import "./styles.css";
+import { CampaignStorage } from "./campaign/storage";
+import { saveControls } from "./ui/saves";
 import { Color, PerspectiveCamera, Raycaster, Scene, Vector2, Vector3, WebGLRenderer } from "three";
 import { ROOMS } from "./base/rooms";
 import { closeBase, openBase } from "./base/screen";
@@ -29,26 +31,10 @@ import { MATERIALS, SUPPLY_NAMES } from "./campaign/scavenge";
 // ui/panels/, the fights in ui/fights.ts, and the base and battle screens in base/screen.ts and
 // tactical/screen.ts.
 
-const SAVE_KEY = "alien-defence.campaign.v1";
-
-// ---------- Campaign ----------
-function loadCampaign(): Campaign {
-  try {
-    const raw = localStorage.getItem(SAVE_KEY);
-    if (raw) return Campaign.load(JSON.parse(raw));
-  } catch {
-    // A broken or blocked save just means a fresh campaign.
-  }
-  return new Campaign();
-}
-function persist() {
-  try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify(campaign.save()));
-  } catch {
-    // Saving is a convenience only.
-  }
-}
-let campaign = loadCampaign();
+const storage = new CampaignStorage(() => localStorage);
+let campaign = storage.load();
+const saves = saveControls(storage, () => campaign);
+const persist = saves.persist;
 
 const screen = $("globeScreen");
 const canvas = $("globe") as HTMLCanvasElement;
@@ -95,7 +81,9 @@ const host: FightHost = {
 };
 
 /** The panels opened from the command panel. To add one, see ui/panel.ts. */
-const panels = [scavengePanel, recruitPanel, sightingsPanel, armouryPanel, allocationPanel, staffPanel, techPanel].map((make) => new Panel(make(host)));
+const sightings = new Panel(sightingsPanel(host));
+const panels = [scavengePanel, recruitPanel, armouryPanel, allocationPanel, staffPanel, techPanel].map((make) => new Panel(make(host)));
+panels.push(sightings);
 const ambush = ambushDialog(host);
 
 // ---------- Picking ----------
@@ -342,6 +330,7 @@ function enterBase(b: BaseRecord) {
     place: placeOf(b),
     layout: campaign.open(b),
     date: dateText,
+    foodDays: () => campaign.foodDays,
     wait: (days) => {
       const done = campaign.advanceDays(days);
       clock.time = campaign.time;
@@ -444,12 +433,14 @@ function frame(now: number) {
   const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
   last = now;
   requestAnimationFrame(frame);
-  if (screen.hidden) return;
+  if (screen.hidden || saves.open) return;
   // Nothing happens in the world until the first base is up.
   // A run in a fight holds the clock until the player deals with it.
-  if (campaign.bases.length && !campaign.ambush) {
+  if (campaign.bases.length && !campaign.ambush && !sightings.isOpen) {
     clock.tick(dt);
+    const waiting = campaign.calls.length;
     completed(campaign.advanceTo(clock.time));
+    if (campaign.calls.length !== waiting) sightings.refresh();
     if (campaign.ambush) {
       clock.time = campaign.time;
       ambush.check();

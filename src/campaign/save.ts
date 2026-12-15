@@ -19,6 +19,7 @@ import { Departed, fillRecord } from "./record";
  */
 export interface SavedCampaign {
   version: 1;
+  randomState?: number;
   /** Missing in saves from before scavenging existed. */
   supplies?: Supplies;
   runs?: Run[];
@@ -59,6 +60,7 @@ export interface SavedCampaign {
 export function toSave(c: Campaign): SavedCampaign {
   return {
     version: 1,
+    randomState: c.random.state,
     time: c.time,
     funds: c.funds,
     nextId: c.ids.base,
@@ -94,6 +96,7 @@ export function toSave(c: Campaign): SavedCampaign {
 /** Fills a new campaign from a save, upgrading saves made before later features existed. */
 export function restore(c: Campaign, data: SavedCampaign): void {
   if (data.version !== 1) throw new Error("Unknown save version");
+  if (data.randomState !== undefined) c.random.state = data.randomState >>> 0;
   c.time = data.time;
   c.funds = data.funds;
   c.ids.base = data.nextId;

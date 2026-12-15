@@ -113,6 +113,12 @@ export function sightingsPanel(ui: Ui): PanelSpec {
 
   $("sendCall").addEventListener("click", () => {
     if (callPick === null) return;
+    const reason = ui.campaign.checkResponse(callPick, [...callTeam], travelBy);
+    if (reason) {
+      ui.toast(reason);
+      ui.refresh();
+      return;
+    }
     const run = ui.campaign.respond(callPick, [...callTeam], travelBy);
     callTeam.clear();
     ui.persist();

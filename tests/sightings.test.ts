@@ -162,3 +162,46 @@ describe("cars", () => {
     expect(DAY_MS).toBeGreaterThan(0);
   });
 });
+
+it("stops expiry, announcements and other teams at the first encounter", () => {
+  const { c, call } = camp(0);
+  const start = c.time;
+  c.calls.push({ ...call, id: 100 }, { ...call, id: 101, at: start + 6 * HOUR_MS });
+  c.respond(call.id, ids(c, 1), "foot");
+  c.advanceDays(1);
+  expect(c.time).toBe(start + 2 * HOUR_MS);
+  expect(c.openCalls.map(x => x.id)).toEqual([100]);
+  expect(c.calls.find(x => x.id === 101)?.heard).toBeFalsy();
+});
+
+it("rejects an expired selection without sending a team", () => {
+  const { c, call } = camp();
+  c.advanceTo(call.at + TRAIL_HOURS * HOUR_MS);
+  expect(c.checkResponse(call.id, ids(c, 1), "foot")).toMatch(/cold/);
+  expect(c.runs).toHaveLength(0);
+});
+
+it("leaves a returning team out if another team interrupts the wait first", () => {
+  const { c, call } = camp();
+  c.calls.push({ ...call, id: 100, km: 15 });
+  const first = c.respond(call.id, ids(c, 1), "foot");
+  const second = c.respond(100, [c.staff[1].id], "foot");
+  let rolls = 0;
+  c.rand = () => rolls++ ? 0 : 0.99;
+  c.advanceDays(1);
+  expect(c.ambush).toBe(second);
+  expect(c.staff[0].away).toBe(first.id);
+});
+
+it("does not lose a day's work when a sighting lands exactly on the boundary", () => {
+  const { c, call } = camp(0);
+  c.advanceTo(c.time + DAY_MS - 2 * HOUR_MS);
+  call.at = c.time;
+  c.calls.push(call);
+  c.respond(call.id, ids(c, 1), "foot");
+  const food = c.supplies.food;
+  c.advanceDays(1);
+  expect(c.ambush).toBeDefined();
+  expect(c.day).toBe(1);
+  expect(c.supplies.food).toBeLessThan(food);
+});

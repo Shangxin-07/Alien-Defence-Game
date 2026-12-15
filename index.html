@@ -50,6 +50,7 @@
         </button>
         <ul id="baseList" class="baselist" aria-label="Bases"></ul>
         <div class="cmds">
+          <button id="openSaves" class="quiet" type="button">Saves</button>
           <button id="replayPrologue" class="quiet" type="button">Replay prologue</button>
           <button id="newCampaign" class="quiet" type="button">New campaign</button>
         </div>
@@ -238,6 +239,7 @@
           </div>
           <div class="row"><span>Funds</span><span id="funds">—</span></div>
           <div class="row"><span>Date</span><span id="day">—</span></div>
+          <div class="row"><span>Food in stores</span><span id="baseFood"></span></div>
           <div class="wait">
             <button id="wait1" type="button">+1 day</button>
             <button id="waitNext" type="button">Next done</button>
@@ -398,6 +400,23 @@
         </div>
       </div>
     </div>
+
+    <button id="saveWarning" role="alert" hidden></button>
+    <dialog id="saves" aria-labelledby="saveHeading">
+      <form method="dialog"><button aria-label="Close saves">Close</button></form>
+      <h2 id="saveHeading">Campaign saves</h2>
+      <p id="saveStatus" role="status"></p>
+      <p>Autosave keeps your last two distinct campaign checkpoints in this browser.
+        Export a file to keep a permanent copy. Battles restart from their campaign checkpoint.</p>
+      <div class="saveControls">
+        <button id="saveNow">Save now</button>
+        <button id="exportSave">Export file</button>
+        <button id="importSave">Import file</button>
+        <input id="saveFile" type="file" accept=".json,application/json" hidden>
+        <button id="restoreSave">Restore backup</button>
+        <button id="exportOriginal" hidden>Download original data</button>
+      </div>
+    </dialog>
 
     <div id="toast" role="status"></div>
 

@@ -319,3 +319,36 @@ button:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
 @media (max-width: 900px) {
   .techtree { grid-template-columns: minmax(0, 1fr); }
 }
+
+#saves {
+  background: var(--ocean); color: var(--ink); border: 1px solid var(--coast);
+  width: min(420px, 85vw); padding: 22px; line-height: 1.55; font-size: 13px;
+}
+#saves::backdrop { background: #03070dcc; }
+#saves h2 { margin: 0; font-family: var(--display); }
+#saves form { float: right; }
+#saveStatus, #saveWarning { color: var(--amber); }
+#saves button, #saveWarning {
+  font: inherit; background: var(--void); border: 1px solid var(--line); padding: 9px; cursor: pointer;
+}
+#saves button { color: var(--ink); }
+#saves button:hover, #saveWarning:hover { border-color: var(--coast); }
+.saveControls { display: grid; gap: 8px; grid-template-columns: 1fr 1fr; }
+#exportOriginal { grid-column: 1 / -1; }
+#saveWarning { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 1000; max-width: 90vw; }
+
+/* Leave room for the full site readout, including when the base list grows. */
+@media (min-width: 561px) and (min-height: 501px) {
+  #globeScreen .tl {
+    box-sizing: border-box; width: 256px;
+    max-height: calc(100% - 275px); overflow-y: auto; touch-action: pan-y;
+  }
+  #globeScreen .bl { max-height: 212px; overflow-y: auto; touch-action: pan-y; }
+  #globeScreen .cmds { order: -1; }
+  #globeScreen .tl:has(~ .bl #survey[hidden]) { max-height: calc(100% - 175px); }
+}
+@media (min-width: 561px) and (max-height: 800px) {
+  #globeScreen .tl { gap: 3px; }
+  #globeScreen .tl button.staffbtn { padding-block: 3px; }
+}
+#globeScreen .cmds { flex-wrap: wrap; }

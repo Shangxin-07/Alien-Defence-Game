@@ -1,8 +1,14 @@
 /** Small seeded generator, so a battle can be replayed exactly and tested. */
 export function mulberry32(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
+  return new RandomStream(seed).next;
+}
+
+/** A serialisable position in the same random sequence used by simulations. */
+export class RandomStream {
+  constructor(public state: number) {}
+
+  next = () => {
+    const a = this.state = (this.state + 0x6d2b79f5) >>> 0;
     let t = a;
     t = Math.imul(t ^ (t >>> 15), t | 1);
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);

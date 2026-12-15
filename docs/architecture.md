@@ -111,3 +111,16 @@ npx vite-node scripts/sim-autoplay.ts   # autoplay doctrines against the aliens
 ```
 
 A refactor shouldn't change what the sims print for the same seeds.
+
+## Campaign checkpoints and playtesting
+
+The browser storage adapter owns the primary and previous checkpoint. The UI asks
+for confirmation before it loads a replacement and suppresses the departing page's
+autosave during that reload. Keep the version-one fields optional when extending
+saves. Room identifiers are persistent because farm progress refers to them.
+
+For repeatable campaign events, set `campaign.random.state` to an unsigned 32-bit
+seed before the first roll. The current position is saved as `randomState`.
+Tests may still override `campaign.rand`. Tactical actions have their own dice.
+Run `npm test -- tests/campaign-loop.test.ts` to exercise the opening, founding,
+research, travel, combat resolution and reloads together.

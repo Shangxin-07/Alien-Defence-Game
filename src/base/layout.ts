@@ -113,7 +113,8 @@ export interface SavedBase {
   day: number;
   site?: Site;
   heat?: number;
-  items: (Omit<Item, "uid" | "workLeft"> & { workLeft?: number; daysLeft?: number })[];
+  nextUid?: number;
+  items: (Omit<Item, "uid" | "workLeft"> & { uid?: number; workLeft?: number; daysLeft?: number })[];
 }
 
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
@@ -162,12 +163,21 @@ export class BaseLayout {
     const b = new BaseLayout(data.funds, data.site ?? "remote");
     b.day = data.day;
     b.heat = data.heat ?? 0;
-    for (const { daysLeft, workLeft, ...it } of data.items) b.insert({ ...it, workLeft: workLeft ?? (daysLeft ?? 0) * OLD_SAVE_CREW, uid: b.nextUid++ });
+    // Farm progress uses the original room id, including gaps left by conversions.
+    for (const { daysLeft, workLeft, uid = b.nextUid, ...it } of data.items) {
+      if (!Number.isSafeInteger(uid) || uid < 1 || b.items.has(uid)
+        || !Object.hasOwn(ROOMS, it.type) || ![it.level, it.x, it.y, it.w, it.h].every(Number.isInteger)
+        || it.level < 0 || it.level >= LEVELS || it.x < 0 || it.y < 0 || it.w < 1 || it.h < 1
+        || it.x + it.w > GRID || it.y + it.h > GRID) throw new Error("Invalid saved room");
+      b.insert({ ...it, workLeft: workLeft ?? (daysLeft ?? 0) * OLD_SAVE_CREW, uid });
+      b.nextUid = Math.max(b.nextUid, uid + 1);
+    }
+    if (data.nextUid && Number.isSafeInteger(data.nextUid)) b.nextUid = Math.max(b.nextUid, data.nextUid);
     return b;
   }
 
   save(): SavedBase {
-    return { funds: this.funds, day: this.day, site: this.site, heat: this.heat, items: [...this.items.values()].map(({ uid: _, ...it }) => it) };
+    return { funds: this.funds, day: this.day, site: this.site, heat: this.heat, nextUid: this.nextUid, items: [...this.items.values()].map(it => ({ ...it })) };
   }
 
   footprint(type: RoomId, rotated: boolean): { w: number; h: number } {

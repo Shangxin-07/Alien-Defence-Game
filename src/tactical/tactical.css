@@ -70,7 +70,7 @@
 .actions button { flex: 1 1 auto; }
 .turnbar button { flex: 1; }
 
-.hint {
+.combat .hint {
   left: 50%;
   translate: -50% 0;
   bottom: calc(var(--panel-h, 190px) + 20px + env(safe-area-inset-bottom, 0px));
@@ -79,8 +79,8 @@
   line-height: 1.5;
   pointer-events: none;
 }
-.hint:empty { display: none; }
-.hint b { font-family: var(--display); color: var(--amber); letter-spacing: 0.06em; }
+.combat .hint:empty { display: none; }
+.combat .hint b { font-family: var(--display); color: var(--amber); letter-spacing: 0.06em; }
 
 .camctl {
   right: max(16px, env(safe-area-inset-right, 0px));
@@ -283,7 +283,7 @@
   .camctl { bottom: calc(var(--panel-h, 190px) + 20px + env(safe-area-inset-bottom, 0px)); left: max(16px, env(safe-area-inset-left, 0px)); right: auto; }
   .camctl button { width: 28px; }
   #lvName { min-width: 48px; }
-  .hint, .autobar { bottom: calc(var(--panel-h, 190px) + 70px + env(safe-area-inset-bottom, 0px)); }
+  .combat .hint, .autobar { bottom: calc(var(--panel-h, 190px) + 70px + env(safe-area-inset-bottom, 0px)); }
 }
 /* Landscape phones: view controls along the top, between the mission and squad panels. */
 @media (max-height: 500px) and (min-width: 721px) {

@@ -447,3 +447,13 @@ describe("getting underground by hand", () => {
     expect(make([1, 1])).toBeLessThan(alone);
   });
 });
+
+it("preserves room identifiers used by crops after a conversion", () => {
+  const base = BaseLayout.starter("city", 3);
+  const entrance = base.place("accessPoint", 0, 3, 3);
+  const saved = base.save();
+  expect(BaseLayout.load(saved).itemAt(0, 3, 3)?.uid).toBe(entrance.uid);
+  for (const item of saved.items) delete item.uid;
+  delete saved.nextUid;
+  expect(BaseLayout.load(saved).itemAt(0, 3, 3)?.type).toBe("accessPoint");
+});
