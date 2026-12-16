@@ -12,7 +12,7 @@ import { DOCTRINES, Doctrine, MAX_ROUNDS, REWIND_WINDOW, RISK_SPREAD, RoundRecor
 import { Battle, BattleEvent, Outcome, Tally, Unit, alive, canFire, conscious, usesHeat } from "./battle";
 import { TacticalCamera } from "./camera";
 import { Point, levelName, lvl, samePoint } from "./map";
-import { ACTION_CAMS, ACTION_CAM_LABEL, ActionCam, Moment, MomentContext, momentFor } from "./moments";
+import { flyover, trackRun, ACTION_CAMS, ACTION_CAM_LABEL, ActionCam, Moment, MomentContext, momentFor } from "./moments";
 import { mulberry32 } from "./random";
 import { alienPortrait, assignFaces } from "./portraits";
 import { RACES } from "./aliens";
@@ -109,8 +109,13 @@ const soundOn = preference("combatSound", true, on => on ? startSound() : stopSo
 document.addEventListener("visibilitychange", () => sound?.pause(document.hidden));
 function beginCombat() {
   startSound();
-  refreshHud();
-  banner("Turn 1");
+  view.aftermath.blood = options.blood;
+  startSweep(true, () => {
+    refreshHud();
+    view.select(selected);
+    refreshReach();
+    banner("Turn 1");
+  });
 }
 function pan(p: Point, hidden = false) {
   const w = view.world(p);
@@ -157,7 +162,7 @@ function pickTile(e: PointerEvent): Point | null {
 }
 
 const same = (a: Point | null, b: Point | null) => !!a && !!b && samePoint(a, b);
-const busy = () => playing || !!auto || !battle || !!battle.outcome || battle.side !== "human" || !$("combatModal").hidden;
+const busy = () => !!sweep || playing || !!auto || !battle || !!battle.outcome || battle.side !== "human" || !$("combatModal").hidden;
 const pct = (n: number) => `${Math.round(n * 100)}%`;
 const visibleAlienAt = (p: Point) => {
   const u = battle?.unitAt(p);
@@ -222,7 +227,7 @@ function districtBrief(p: Prologue) {
     ? `<label>District <select id="districtChoice">${options}</select></label>`
     : `<b>${district.name}</b>`;
   return `<p>${area} · ${district.brief}</p>
-    <p><b>Optional rescue</b> · Move next to an amber diamond to help. Civilians return to the turquoise pickup marker each round. Select Evacuated to cycle reports. A victory secures everyone already on the way.</p>`;
+    <p><b>Optional rescue</b> · Move next to an amber diamond to help. Civilians return to the turquoise pickup marker each round. Select Evacuated to cycle reports. A victory secures everyone already on the way.</p>${sceneOptions()}`;
 }
 
 /** The level name, and which way there are aliens in view that this level hides. */
@@ -550,7 +555,11 @@ cam.onClick = (e) => {
 function act(events: BattleEvent[]) {
   if (!events.length) return;
   // The player's hands are off the camera as this starts; if they grab it, it's theirs again.
-  if (!queue.length) camTouch = cam.touched;
+  if (!queue.length) {
+    camTouch = cam.touched;
+    skipped = false;
+    tracking = null;
+  }
   queue.push(...events);
   playing = true;
   view.showPath([], true);
@@ -570,6 +579,7 @@ function apply(e: BattleEvent): number {
       if (e.seen || b.humans.some(h => conscious(h) && Math.hypot(h.x-e.to.x, h.y-e.to.y, 4*(lvl(h)-lvl(e.to))) <= 9)) {
         sound?.step(b.map.groundAt(e.to.x, e.to.y, lvl(e.to)), pan(e.to, !e.seen), race, !e.seen);
       }
+      if (e.seen) view.tracks(e.to,e.facing,!!e.injured);
       view.stepTo(e.unit, e.to, e.facing);
       if (u.side === "alien") {
         view.setVisible(e.unit, e.seen);
@@ -579,7 +589,12 @@ function apply(e: BattleEvent): number {
       if (u === selected && lvl(e.to) !== view.level) showLevel(lvl(e.to));
       if (u === selected) view.select({ ...u, facing: e.facing, x: e.to.x, y: e.to.y, z: e.to.z });
       const w = view.world(e.to);
-      cam.lookAt(w.x, w.z);
+      if (!skipped && cam.touched === camTouch && (u === selected || actionCam !== "off")) {
+        if (tracking === e.unit) {
+          cam.frame(w.x,w.z,13);
+          if (camBefore && u === selected) Object.assign(camBefore,{x:w.x,z:w.z,level:view.level});
+        } else cam.lookAt(w.x, w.z);
+      }
       return 0.15;
     }
     case "face":
@@ -620,7 +635,7 @@ function apply(e: BattleEvent): number {
       return 0.35;
     }
     case "civilian":
-      view.civilianStep(e);
+      view.civilianStep(e,b.rescue?.people[e.index]?.injured);
       return e.visible ? .15 : 0;
     case "say":
       log(e.text, e.tone);
@@ -628,10 +643,13 @@ function apply(e: BattleEvent): number {
     case "spot": {
       // Show where it is, whichever floor that is.
       const a = b.unit(e.unit);
-      if (lvl(a) !== view.level) showLevel(lvl(a));
+      if (!skipped && actionCam !== "off" && cam.touched === camTouch && lvl(a) !== view.level) showLevel(lvl(a));
       view.setVisible(e.unit, true);
       const pos = view.unitPos(e.unit);
-      if (pos) cam.lookAt(pos.x, pos.z);
+      if (pos && !skipped && actionCam !== "off" && cam.touched === camTouch) {
+        if (!met.has(e.unit) && !reduced) cam.frame(pos.x,pos.z,9);
+        else cam.lookAt(pos.x,pos.z);
+      }
       if (!met.has(e.unit)) {
         sound?.contact(a.mind?.race ?? "strider", pan(a));
         met.add(e.unit);
@@ -641,7 +659,10 @@ function apply(e: BattleEvent): number {
     }
     case "turn":
       banner(e.side === "alien" ? "Alien activity" : `Turn ${e.number}`);
-      if (e.side === "human") $("turnNo").textContent = String(e.number);
+      if (e.side === "human") {
+        view.aftermath.beginRound(e.number);
+        $("turnNo").textContent = String(e.number);
+      }
       return e.side === "alien" ? 0.8 : 0.5;
     case "end":
       return 0.8;
@@ -650,7 +671,7 @@ function apply(e: BattleEvent): number {
 
 function pump(dt: number) {
   if (wait > 0) {
-    wait -= dt * (auto ? speed : 1);
+    wait -= dt;
     return;
   }
   while (queue.length) {
@@ -666,7 +687,14 @@ function pump(dt: number) {
     queue.shift();
     const m = staged!.moment;
     staged = null;
+    const first = e.kind === "spot" && !met.has(e.unit);
     wait = apply(e);
+    if (m && !skipped) {
+      const pivotal = first || (e.kind === "damage" && (e.dead || e.out)) || (e.kind === "wreck" && e.broke);
+      if (pivotal && options.slow) slowTime = .32;
+      if (options.shake && (e.kind === "wreck" || (e.kind === "damage" && e.amount > 0))) shakeTime = .18;
+      if (first) wait += .45;
+    }
     if (e.kind === "shot") lastShot = e;
     else if (e.kind === "move" || e.kind === "turn") lastShot = null;
     if (m) {
@@ -677,10 +705,98 @@ function pump(dt: number) {
   }
   if (!playing) return;
   playing = false;
+  $("skipCinema").hidden = true;
   settle();
 }
 
 // ---------- The action camera ----------
+const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
+const options = { flyovers: !reduced, slow: false, shake: !reduced, blood: false };
+function sceneOptions() {
+  const labels = { flyovers: "Flyovers", slow: "Slow motion", shake: "Camera shake", blood: "Blood trails" };
+  const inputs = (Object.keys(labels) as (keyof typeof labels)[]).map(key => {
+    try {
+      const value = localStorage.getItem("alien-defence.scene."+key);
+      if (value !== null) options[key] = value === "true";
+    } catch { /* session only */ }
+    return `<label><input type="checkbox" id="scene-${key}" ${options[key] ? "checked" : ""}>${labels[key]}</label>`;
+  });
+  return `<details class="howto"><summary>Camera &amp; battlefield effects</summary>
+    <div class="scene-options">${inputs.join("")}</div>
+    <p class="dim">Press Esc to skip a camera sequence. C cycles all action, key moments and off. Fire and smoke are visual only.</p></details>`;
+}
+
+function bindSceneOptions() {
+  for (const key of Object.keys(options) as (keyof typeof options)[]) {
+    const input = $("scene-"+key) as HTMLInputElement;
+    input.onchange = () => {
+      options[key] = input.checked;
+      try { localStorage.setItem("alien-defence.scene."+key,String(input.checked)); } catch { /* session only */ }
+    };
+  }
+}
+
+type Sweep = {
+  x: number; z: number; distance: number; yaw: number; touch: number;
+  opening: boolean; elapsed: number; done: () => void;
+};
+let sweep: Sweep | null = null;
+let skipped = false;
+let tracking: number | null = null;
+let slowTime = 0, shakeTime = 0;
+
+function startSweep(opening: boolean, done: () => void) {
+  if (!options.flyovers || actionCam === "off" || (!opening && skipped)) return done();
+  sweep = { x: cam.targetFocus.x, z: cam.targetFocus.z, distance: cam.targetDistance, yaw: cam.targetYaw,
+    touch: cam.touched, opening, elapsed: 0, done };
+  refreshHud();
+  view.showReach([]);
+  view.showPath([],true);
+  view.select(null);
+  cinema(opening ? $("missionPlace").textContent! : "Mission complete", undefined, 3);
+  $("skipCinema").hidden = false;
+  advanceSweep(0);
+}
+
+function advanceSweep(dt: number) {
+  const s = sweep!;
+  if (s.touch !== cam.touched) return finishSweep(false);
+  s.elapsed += dt;
+  const t = Math.min(1,s.elapsed/(s.opening ? 2.45 : 2.8));
+  const frame = flyover(s.x,s.z,s.distance,s.yaw,t,s.opening);
+  cam.lookAt(frame.x,frame.z,true);
+  cam.distance = cam.targetDistance = frame.distance;
+  cam.yaw = cam.targetYaw = frame.yaw;
+  if (t === 1) finishSweep(false);
+}
+
+function finishSweep(snap: boolean) {
+  const s = sweep!;
+  sweep = null;
+  if (snap && s.opening) {
+    cam.lookAt(s.x,s.z,true);
+    cam.distance = cam.targetDistance = s.distance;
+    cam.yaw = cam.targetYaw = s.yaw;
+  }
+  endCinema();
+  $("skipCinema").hidden = true;
+  s.done();
+}
+
+function skipCinema() {
+  if (sweep) return finishSweep(true);
+  if (!playing) return;
+  skipped = true;
+  tracking = null;
+  slowTime = shakeTime = 0;
+  wait = staged ? 0 : Math.min(wait,.15);
+  if (staged) staged.moment = null;
+  endCinema();
+  $("skipCinema").hidden = true;
+  restoreCamera();
+}
+$("skipCinema").addEventListener("click",skipCinema);
+
 const ACTION_KEY = "alien-defence.actionCam";
 let actionCam: ActionCam = "all";
 try {
@@ -708,7 +824,15 @@ const momentCtx: MomentContext = {
 
 /** Sends the camera to an event if it deserves it; returns how long to give it to get there. */
 function stage(e: BattleEvent): number {
-  const moment = momentFor(e, momentCtx, actionCam, lastShot);
+  const enabled = !skipped && cam.touched === camTouch && actionCam !== "off";
+  const moment = enabled ? momentFor(e, momentCtx, actionCam, lastShot) : null;
+  if (e.kind !== "move" && e.kind !== "face" && e.kind !== "door") tracking = null;
+  if (enabled && !reduced && actionCam === "all" && e.kind === "move" && e.seen &&
+      tracking !== e.unit && trackRun(queue,e.unit)) {
+    tracking = e.unit;
+    camBefore ??= { x:cam.targetFocus.x, z:cam.targetFocus.z, distance:cam.targetDistance, level:view.level };
+  }
+  if (moment || tracking !== null) $("skipCinema").hidden = false;
   staged = { moment };
   if (!moment || cam.touched !== camTouch) return 0;
   const pts: Vector3[] = [];
@@ -725,7 +849,7 @@ function stage(e: BattleEvent): number {
   const zs = pts.map((p) => p.z);
   const [x0, x1, z0, z1] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
   const span = Math.max(x1 - x0, z1 - z0);
-  const distance = moment.close ? CLOSE_DISTANCE : Math.min(40, Math.max(12, span * 1.25 + 8));
+  const distance = e.kind === "spot" && !met.has(e.unit) && !reduced ? 15 : moment.close ? CLOSE_DISTANCE : Math.min(40, Math.max(12, span * 1.25 + 8));
   const x = (x0 + x1) / 2;
   const z = (z0 + z1) / 2;
   const far = Math.hypot(x - cam.focus.x, z - cam.focus.z) > 2 || Math.abs(distance - cam.distance) > 4;
@@ -751,10 +875,14 @@ function cinema(text: string, tone: "good" | "bad" | undefined, seconds: number)
   cap.hidden = false;
   $("cinema").classList.add("on");
   clearTimeout(cinemaTimer);
-  cinemaTimer = window.setTimeout(endCinema, (seconds / (auto ? speed : 1)) * 1000);
+  cinemaTimer = window.setTimeout(endCinema, (sweep ? seconds : (seconds + slowTime) / (auto ? speed : 1)) * 1000);
 }
 /** Drops whatever was still to be shown, and the action camera's hold on the view. */
 function clearQueue() {
+  sweep = null;
+  tracking = null;
+  slowTime = shakeTime = 0;
+  $("skipCinema").hidden = true;
   queue.length = 0;
   staged = null;
   lastShot = null;
@@ -776,6 +904,7 @@ function showActionCam() {
 function cycleActionCam() {
   actionCam = ACTION_CAMS[(ACTION_CAMS.indexOf(actionCam) + 1) % ACTION_CAMS.length];
   showActionCam();
+  if (actionCam === "off") skipCinema();
   toast(`Action camera: ${ACTION_CAM_LABEL[actionCam].toLowerCase()}`);
   try {
     localStorage.setItem(ACTION_KEY, actionCam);
@@ -792,7 +921,11 @@ function settle() {
   view.sync(b);
   sound?.mood(b.aliens.some(a => conscious(a) && b.isSeen(a)), !!selected && b.map.groundAt(selected.x, selected.y, lvl(selected)) === "floor");
   refreshLevels();
-  if (b.outcome) return results(b.outcome);
+  const outcome = b.outcome;
+  if (outcome) {
+    refreshAuto();
+    return startSweep(false, () => results(outcome));
+  }
   if (auto) {
     // Watching autoplay, the view stays where the action was, but pulls back out again.
     if (camBefore && cam.touched === camTouch) cam.frame(cam.targetFocus.x, cam.targetFocus.z, camBefore.distance);
@@ -1305,6 +1438,7 @@ function rewindTo(round: number) {
   $("combatModal").hidden = true;
   startSound();
   timeline.rewind(b, round, Math.floor(Math.random() * 2 ** 31));
+  view.aftermath.rewind(round);
   $("timelinePanel").hidden = true;
   rebuildView();
   $("combatLog").replaceChildren();
@@ -1492,6 +1626,11 @@ window.addEventListener("keydown", (e) => {
   if (root.hidden || e.metaKey || e.ctrlKey || e.altKey || !$("combatModal").hidden) return;
   if (e.target === reserveMode && (e.key.startsWith("Arrow") || e.key === " " || e.key === "Enter")) return;
   const k = e.key.toLowerCase();
+  if (k === "escape" && !$("skipCinema").hidden) {
+    e.preventDefault();
+    skipCinema();
+    return;
+  }
   if (PAN_KEYS[k]) {
     held.add(k);
     steer();
@@ -1540,6 +1679,7 @@ export function openCombat(h: CombatHost): void {
   for (const c of battle.rescue?.people ?? []) reports.push({ x: c.x, y: c.y, z: lvl(c) });
   faces = assignFaces(battle.humans);
   met.clear();
+  view.aftermath.rewind(1);
   hideContact();
   root.hidden = false;
   resize();
@@ -1584,6 +1724,7 @@ export function openCombat(h: CombatHost): void {
   const many = battle.aliens.length > 1;
   log(h.prologue.mission ? (many ? "They've heard you. Find them before they find you." : "It's heard you. Find it before it finds you.") : "Stay quiet. It's out there.", "bad");
   brief(h.prologue);
+  bindSceneOptions();
   const choice = document.getElementById("districtChoice") as HTMLSelectElement | null;
   choice?.addEventListener("change", () => h.changeDistrict?.(choice.value as District));
 }
@@ -1605,10 +1746,21 @@ function frame(now: number) {
   last = now;
   requestAnimationFrame(frame);
   if (root.hidden) return;
-  if (battle) pump(dt);
+  const rate = (auto ? speed : 1) * (slowTime > 0 ? .5 : 1);
+  slowTime = Math.max(0,slowTime-dt*rate);
+  if (sweep) advanceSweep(dt);
+  else if (battle) {
+    if (playing && cam.touched !== camTouch && !skipped) skipCinema();
+    pump(dt*rate);
+  }
   cam.update(dt);
-  view.update(dt, camera.position, auto ? speed : 1, cam.focus);
-  placeFloaters(dt);
+  if (shakeTime > 0) {
+    shakeTime = Math.max(0,shakeTime-dt);
+    camera.position.x += .29*shakeTime*Math.sin(now*.082);
+    camera.position.y += .21*shakeTime*Math.cos(now*.067);
+  }
+  view.update(dt, camera.position, rate, cam.focus);
+  placeFloaters(dt*rate);
   renderer.render(scene, camera);
 }
 requestAnimationFrame(frame);

@@ -98,3 +98,25 @@ function deathLine(e: Extract<BattleEvent, { kind: "damage" }>, ctx: MomentConte
   const by = !shotBy ? "" : lastShot!.seen ? ` by ${ctx.name(lastShot!.unit)}` : " from the dark";
   return `${who} ${what}${by}`;
 }
+
+/** Fly in towards deployment, or reverse the arc from the last action. */
+export function flyover(x: number, z: number, distance: number, yaw: number, progress: number, opening: boolean) {
+  const t = opening ? 1-progress : progress;
+  const wide = t*t*(3-2*t);
+  return {
+    x: x*(1-.68*wide) + 2*Math.sin(Math.PI*wide),
+    z: z*(1-.68*wide),
+    distance: distance + (Math.max(35,distance+6)-distance)*wide,
+    yaw: yaw + (opening ? -34 : 34)*wide,
+  };
+}
+
+export function trackRun(events: BattleEvent[], unit: number) {
+  let steps = 0;
+  for (const e of events) {
+    if (e.kind === "face" || e.kind === "door") continue;
+    if (e.kind !== "move" || e.unit !== unit || !e.seen) break;
+    if (++steps >= 3) return true;
+  }
+  return false;
+}

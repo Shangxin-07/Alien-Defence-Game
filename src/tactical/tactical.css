@@ -437,3 +437,27 @@
 }
 
 #districtChoice { font: inherit; margin: 0 3px; padding: 4px 7px; background: #102434; border: 1px solid #49716f; color: var(--coast); border-radius: 3px; }
+
+#skipCinema {
+  position: fixed;
+  bottom: 3vh;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 12;
+  padding: 7px 14px;
+  background: #071317ed;
+  border: 1px solid var(--coast);
+  color: var(--ink);
+  font-size: 12px;
+  letter-spacing: .06em;
+}
+#skipCinema:hover, #skipCinema:focus-visible { color: var(--amber); border-color: currentColor; }
+.modal .scene-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 16px;
+  padding: 8px 0;
+  font-size: 12px;
+}
+.scene-options label { display: flex; align-items: center; gap: 4px; cursor: pointer; }
+.scene-options input { accent-color: var(--coast); }

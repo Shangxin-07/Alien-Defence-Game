@@ -82,7 +82,7 @@ const DEFAULT_MIND: Personality = { aggression: 55, caution: 60, cohesion: 50, c
 export type Outcome = "captured" | "killed" | "wiped" | "fled";
 
 export type BattleEvent =
-  | { kind: "move"; unit: number; to: Point; facing: number; seen: boolean }
+  | { kind: "move"; unit: number; to: Point; facing: number; seen: boolean; injured?: boolean }
   | { kind: "face"; unit: number; facing: number }
   | { kind: "kneel"; unit: number; kneeling: boolean }
   | { kind: "door"; at: Point }
@@ -868,7 +868,7 @@ export class Battle {
       u.y = step.y;
       u.z = lvl(step);
       const fresh = this.updateVision();
-      this.events.push({ kind: "move", unit: u.id, to: pt(u), facing: u.facing, seen: u.side === "human" || this.isSeen(u) });
+      this.events.push({ kind: "move", unit: u.id, to: pt(u), facing: u.facing, injured: u.health < u.stats.health, seen: u.side === "human" || this.isSeen(u) });
       if (u.side === "human") this.guide(u);
       if (u.side === "human" && fresh.length) {
         this.announce(fresh, u);

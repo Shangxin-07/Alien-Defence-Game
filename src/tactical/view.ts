@@ -31,7 +31,8 @@ import {
   SphereGeometry,
   Vector3,
 } from "three";
-import { Atmosphere } from "./atmosphere";
+import { Aftermath } from "./aftermath";
+import { Atmosphere, weather } from "./atmosphere";
 import type { BiomeId } from "../geoscape/biomes";
 import { Debris } from "./debris";
 import { materialAt } from "./terrain";
@@ -137,7 +138,11 @@ export class TacticalView {
   private air?: Atmosphere;
   private built: { seed: number; biome: BiomeId; style: CityStyle; lamps: Point[]; light: Daylight } | null = null;
 
+  readonly aftermath = new Aftermath(p => this.world(p), falloff);
+  private visibility?: Uint8Array;
+
   constructor(scene: Scene) {
+    this.root.add(this.aftermath.root);
     scene.add(this.root);
     scene.add(this.sky);
     this.sun.position.set(-6, 12, 4);
@@ -207,6 +212,7 @@ export class TacticalView {
     if (this.grid.visible) this.showGrid(true);
     if (this.civilians.length) this.pickup.visible = this.inSight(this.pickup.position, 0);
     for (const c of this.civilians) c.g.visible = c.shown && this.inSight(c.target, lvl(c.p));
+    if (this.visibility) this.aftermath.visibility(this.map, this.visibility, this.viewZ);
     this.levels.forEach((g, k) => (g.visible = k + this.map.bottom <= this.viewZ));
     for (const v of this.units.values()) v.g.visible = v.shown && this.inSight(v.g.position, v.z);
   }
@@ -584,6 +590,8 @@ export class TacticalView {
 
   /** Recolours everything for what your people can see now. */
   fog(b: Battle): void {
+    this.visibility = b.visible.slice();
+    this.aftermath.visibility(this.map, this.visibility, this.viewZ);
     for (const { tile, glow } of this.beacons) glow.visible = !!b.visible[tile];
     const level = (i: number) => {
       const light = this.fogLevels[b.visible[i] ? 2 : b.seen[i] ? 1 : 0];
@@ -625,6 +633,7 @@ export class TacticalView {
   wreck(event: Extract<BattleEvent, { kind: "wreck" }>): void {
     const { at, broke, thing, look, ground, amount, seen } = event;
     const i = this.map.idx(at.x, at.y, lvl(at));
+    this.aftermath.wreck(this.map,event);
     const glass = this.map.thing[i] === "window";
     if (seen && !this.air?.still) {
       const burst = new Debris(this.world(at), lvl(at), i + this.map.wear[i], glass, broke, falloff);
@@ -754,12 +763,13 @@ export class TacticalView {
     });
   }
 
-  civilianStep(e: Extract<BattleEvent, { kind: "civilian" }>) {
+  civilianStep(e: Extract<BattleEvent, { kind: "civilian" }>, injured = false) {
     const v = this.civilians[e.index];
     if (!v) return;
     v.from.copy(v.g.position);
     this.world(e.to, 0, v.target);
     v.t = 0;
+    if (e.visible && !e.safe) this.tracks(e.to,facingTo(v.p,e.to),injured);
     v.g.rotation.y = -facingTo(v.p, e.to) * Math.PI / 4;
     v.p = e.to;
     v.shown = e.visible && !e.safe;
@@ -800,6 +810,12 @@ export class TacticalView {
 
   hit(id: number): void {
     this.units.get(id)?.motion.hit();
+  }
+
+  tracks(to: Point, facing: number, injured: boolean) {
+    if (!this.built) return;
+    this.aftermath.step(this.map,to,facing,injured,weather(this.built.biome,this.built.seed));
+    if (this.visibility) this.aftermath.visibility(this.map, this.visibility, this.viewZ);
   }
 
   stepTo(id: number, p: Point, facing: number): void {
@@ -1031,6 +1047,7 @@ export class TacticalView {
   }
 
   update(dt: number, camera: Vector3, speed = 1, focus = camera): void {
+    this.aftermath.update(dt*speed,this.map,!!this.air?.still);
     if (this.reportTime > 0) {
       this.reportTime = Math.max(0,this.reportTime - dt);
       this.report.visible = this.reportTime > 0 && Math.round(this.report.position.y / LEVEL_Y) === this.viewZ;
@@ -1074,7 +1091,7 @@ export class TacticalView {
     }
     for (let k = this.fx.length - 1; k >= 0; k--) {
       const f = this.fx[k];
-      f.life -= dt;
+      f.life -= dt * speed;
       const o = f.obj as Mesh;
       (o.material as MeshBasicMaterial).opacity = Math.max(0, f.life / f.max);
       if (f.life <= 0) {
