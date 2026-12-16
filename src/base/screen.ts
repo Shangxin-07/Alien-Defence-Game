@@ -1,10 +1,12 @@
 import "./base.css";
-import { Color, PerspectiveCamera, Plane, Raycaster, Scene, Vector2, Vector3, WebGLRenderer } from "three";
+import { Color, PCFSoftShadowMap, PerspectiveCamera, Plane, Raycaster, Scene, Vector2, Vector3, WebGLRenderer } from "three";
 import { BaseCamera } from "./baseCamera";
 import { BaseView, levelY } from "./baseView";
 import { BaseLayout, CREW_PER_CELL, GRID, Item, ItemStatus, LEVELS, LEVEL_NAMES, surfaceExposure } from "./layout";
 import { ROLE_BONUS, ROLE_NAMES, ROOMS, ROOM_ORDER, RoomId, powerSupply } from "./rooms";
-import { $, toast as showToast, token } from "../ui/dom";
+import { Occupancy, Resident, stationStaff } from "./activity";
+import { overlayTransform } from "../geoscape/geo";
+import { $, escape, toast as showToast, token } from "../ui/dom";
 
 /** What the base screen needs from the campaign around it. */
 export interface BaseHost {
@@ -12,6 +14,7 @@ export interface BaseHost {
   /** Where the base is, e.g. the city hiding it. */
   place: string;
   layout: BaseLayout;
+  residents(): Resident[];
   /** The campaign date, for the header. */
   date(): string;
   foodDays(): number;
@@ -28,6 +31,7 @@ const root = $("baseScreen");
 type Tool = { kind: "inspect" } | { kind: "build"; type: RoomId } | { kind: "demolish" };
 let host: BaseHost | null = null;
 let layout = new BaseLayout();
+let occupants: Occupancy = new Map();
 let tool: Tool = { kind: "inspect" };
 let rotated = false;
 let active = 0;
@@ -37,6 +41,8 @@ let selected: number | null = null;
 // ---------- Scene ----------
 const canvas = $("stage") as HTMLCanvasElement;
 const renderer = new WebGLRenderer({ canvas, antialias: true });
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = PCFSoftShadowMap;
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setClearColor(new Color(token("--void")));
 const scene = new Scene();
@@ -104,6 +110,12 @@ function estimate(type: RoomId, level: number, w: number, h: number): string {
   return rate ? `~${plural(Math.ceil(layout.work(type, level) / rate), "day")} for ${plural(best.length, "builder")}` : "no builders here";
 }
 function describeItem(it: Item): string {
+  const staff = occupants.get(it.uid) ?? [];
+  const present = staff.slice(0,4).map(p => `${escape(p.name)} · ${p.duty}`).join(", ");
+  return roomDescription(it) + (present ? `<br><span class="present">${present}${staff.length > 4 ? " +"+(staff.length-4)+" more" : ""}</span>` : "");
+}
+
+function roomDescription(it: Item): string {
   const def = ROOMS[it.type];
   if (def.owned) return `<b>${def.name}</b> <span class="dim">Yours</span><br>${def.blurb} ${convertHint()}`;
   if (def.detritus) return `<b>${def.name}</b> <span class="dim">City building</span><br>${def.blurb} ${clearingCost(it.type)}`;
@@ -168,7 +180,7 @@ function updatePreview() {
     setInfo(`<b>${verb} ${def.name.toLowerCase()}</b><br>${reason ? `<span class="st isolated">${reason}</span>` : `<span class="dim">${terms} ${tapToAct(verb.toLowerCase())}</span>`}`);
     return;
   }
-  view.showGhost(active, it.x, it.y, it.w, it.h, ROOMS[it.type].height, true);
+  view.showGhost(active, it.x, it.y, it.w, it.h, ROOMS[it.type].height, true, true);
   setInfo(describeItem(it));
 }
 
@@ -400,6 +412,8 @@ function rebuildTags() {
     d.className = `tag ${t.status}`;
     const eta = layout.plan().get(t.uid)?.eta;
     d.textContent = t.status === "building" ? `${t.text} ${eta ? `${eta}d` : "waiting"}`.trim() : t.text;
+    const count = occupants.get(t.uid)?.length;
+    if (count) d.textContent += " · " + count;
     tagBox.appendChild(d);
     return d;
   });
@@ -410,14 +424,15 @@ function placeTags() {
   const h = canvas.clientHeight;
   view.tags.forEach((t, i) => {
     proj.copy(t.pos).project(camera);
-    tagEls[i].style.transform = `translate(${((proj.x + 1) / 2) * w}px, ${((1 - proj.y) / 2) * h}px) translate(-50%, -50%)`;
+    tagEls[i].style.transform = overlayTransform(proj,w,h,window.devicePixelRatio || 1) + " translate(-50%, -50%)";
   });
 }
 
 const toast = (text: string, bad = false) => showToast(text, bad, 2600);
 
 function refresh() {
-  view.rebuild(layout, active);
+  occupants = stationStaff(layout,host?.residents() ?? []);
+  view.rebuild(layout, active, occupants);
   rebuildTags();
   updateHead();
   updateLevels();
@@ -442,6 +457,10 @@ function wait(days: number) {
   changed();
 }
 
+$("roomLabels").addEventListener("click", () => {
+  tagBox.hidden = !tagBox.hidden;
+  $("roomLabels").setAttribute("aria-pressed",String(!tagBox.hidden));
+});
 $("wait1").addEventListener("click", () => wait(1));
 $("waitNext").addEventListener("click", () => wait(layout.nextCompletion()));
 $("inspect").addEventListener("click", () => setTool({ kind: "inspect" }));
@@ -457,6 +476,7 @@ window.addEventListener("keydown", (e) => {
   const k = e.key;
   if (k === "r" || k === "R") $("rotate").click();
   else if (k === "x" || k === "X" || k === "Delete") $("demolish").click();
+  else if (k.toLowerCase() === "l") $("roomLabels").click();
   else if (k === "Escape") setTool({ kind: "inspect" });
   else if (k === "PageDown" || k === "]") setLevel(active + 1);
   else if (k === "PageUp" || k === "[") setLevel(active - 1);
@@ -502,6 +522,7 @@ export function closeBase(): void {
   host = null;
 }
 
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 let last = performance.now();
 function frame(now: number) {
   const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
@@ -509,7 +530,9 @@ function frame(now: number) {
   requestAnimationFrame(frame);
   if (root.hidden) return;
   cam.update(dt);
-  placeTags();
+  camera.updateMatrixWorld();
+  if (!reducedMotion.matches) view.update(dt);
+  if (!tagBox.hidden) placeTags();
   renderer.render(scene, camera);
 }
 requestAnimationFrame(frame);

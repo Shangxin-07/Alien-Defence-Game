@@ -3,6 +3,7 @@ import { CampaignStorage } from "./campaign/storage";
 import { saveControls } from "./ui/saves";
 import { Color, PerspectiveCamera, Raycaster, Scene, Vector2, Vector3, WebGLRenderer } from "three";
 import { ROOMS } from "./base/rooms";
+import { fitToWork } from "./campaign/staff";
 import { closeBase, openBase } from "./base/screen";
 import { BaseRecord, Campaign, Completion, GRANT } from "./campaign/campaign";
 import { BaseMarks } from "./geoscape/baseMarks";
@@ -329,6 +330,11 @@ function enterBase(b: BaseRecord) {
     name: b.name,
     place: placeOf(b),
     layout: campaign.open(b),
+    residents: () => campaign.staff.filter(p => p.base === b.id && !p.away).map(p => ({
+      id: p.id, name: p.name,
+      duty: !fitToWork(p) ? "recovery" : p.job === "construction" ? "building" :
+        p.job === "research" && !campaign.research.active ? "standby" : p.job,
+    })),
     date: dateText,
     foodDays: () => campaign.foodDays,
     wait: (days) => {

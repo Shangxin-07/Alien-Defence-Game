@@ -161,3 +161,18 @@
 .stats > details { justify-self: stretch; }
 .base button.nav { border: 0; padding: 0; color: var(--coast); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; }
 .base button.nav:hover { text-decoration: underline; }
+
+#roomLabels { margin-top: 5px; padding: 4px 8px; font-size: 10px; }
+#baseScreen .present { color: var(--coast); }
+#baseScreen .labels .tag {
+  background: rgba(7,17,25,.79);
+  padding: 2px 5px;
+  border-radius: 3px;
+  font-size: clamp(8px,.75vw,10px);
+  letter-spacing: .06em;
+}
+@media (max-width:640px), (max-height:500px) {
+  .base .levels { display:flex; gap:4px; }
+  #levels { flex:1; }
+  #roomLabels { margin:0; }
+}

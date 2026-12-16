@@ -16,6 +16,8 @@ import {
   Vector3,
 } from "three";
 import { BaseLayout, GRID, Item, ItemStatus, LEVELS } from "./layout";
+import type { Occupancy } from "./activity";
+import { furnish } from "./furnish";
 import { ROOMS } from "./rooms";
 
 /** World units between stacked levels. */
@@ -66,7 +68,13 @@ export class BaseView {
     scene.add(new HemisphereLight(0xcfe2e6, 0x1a1410, 1.4));
     const sun = new DirectionalLight(0xffffff, 1.8);
     sun.position.set(4, 10, 6);
-    scene.add(sun);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(1536,1536);
+    sun.shadow.normalBias = .009;
+    sun.shadow.bias = -.00018;
+    Object.assign(sun.shadow.camera,{left:-6,right:6,top:6,bottom:-6,near:.1,far:24});
+    scene.add(sun,sun.target);
+    this.sun = sun;
 
     this.ghostMat = new MeshStandardMaterial({ transparent: true, opacity: 0.4, depthWrite: false });
     this.ghostLine = new LineBasicMaterial({ transparent: true });
@@ -78,7 +86,19 @@ export class BaseView {
     this.root.add(this.ghost);
   }
 
-  rebuild(layout: BaseLayout, active: number): void {
+  private ticks: ((seconds: number) => void)[] = [];
+  private elapsed = 0;
+  private readonly sun: DirectionalLight;
+
+  update(dt: number) {
+    this.elapsed += dt;
+    for (const tick of this.ticks) tick(this.elapsed);
+  }
+
+  rebuild(layout: BaseLayout, active: number, occupants: Occupancy = new Map()): void {
+    this.sun.position.set(4,levelY(active)+10,6);
+    this.sun.target.position.set(0,levelY(active),0);
+    this.ticks = [];
     for (const c of [...this.content.children]) {
       this.content.remove(c);
       c.traverse((o) => {
@@ -99,22 +119,20 @@ export class BaseView {
       g.add(this.floor(level, opacity, depth === 0, layout.site === "city"));
       for (const it of layout.items.values()) {
         if (it.level !== level) continue;
-        if (ROOMS[it.type].detritus) {
+        if (ROOMS[it.type].detritus && !ROOMS[it.type].owned) {
           g.add(this.building(it.x + it.w / 2 - GRID / 2, it.y + it.h / 2 - GRID / 2, it.w - 0.1, it.h - 0.1, ROOMS[it.type].height, new Color(ROOMS[it.type].color)));
-          if (depth === 0 && ROOMS[it.type].owned) {
-            this.tags.push({ uid: it.uid, text: ROOMS[it.type].short, status: "online", pos: new Vector3(it.x + it.w / 2 - GRID / 2, levelY(level) + ROOMS[it.type].height + 0.15, it.y + it.h / 2 - GRID / 2) });
-          }
           continue;
         }
-        const st = statuses.get(it.uid)!;
-        this.drawItem(g, layout, it, st, opacity);
+        const st = statuses.get(it.uid) ?? "online";
+        this.drawItem(g, layout, it, st, opacity, occupants);
         if (depth === 0 && ROOMS[it.type].short) {
-          this.tags.push({ uid: it.uid, text: ROOMS[it.type].short, status: st, pos: new Vector3(it.x + it.w / 2 - GRID / 2, levelY(level) + ROOMS[it.type].height + 0.15, it.y + it.h / 2 - GRID / 2) });
+          this.tags.push({ uid: it.uid, text: ROOMS[it.type].short, status: st, pos: new Vector3(it.x + it.w / 2 - GRID / 2, levelY(level) + ROOMS[it.type].height + 0.46, it.y + it.h / 2 - GRID / 2) });
         }
       }
       if (depth === 0) this.markLiftsNearby(g, layout, level);
       this.content.add(g);
     }
+    this.update(0);
   }
 
   /** Outlines where lift shafts sit on the levels above and below, so new lifts can be stacked on them. */
@@ -133,9 +151,10 @@ export class BaseView {
     }
   }
 
-  showGhost(level: number, x: number, y: number, w: number, h: number, height: number, ok: boolean): void {
+  showGhost(level: number, x: number, y: number, w: number, h: number, height: number, ok: boolean, inspect = false): void {
     const c = ok ? this.colors.ok : this.colors.alert;
     this.ghostMat.color.copy(c);
+    this.ghostMat.opacity = inspect ? .055 : .4;
     this.ghostLine.color.copy(c);
     this.ghost.scale.set(w - 0.06, height + 0.04, h - 0.06);
     this.ghost.position.set(x + w / 2 - GRID / 2, levelY(level) + (height + 0.04) / 2, y + h / 2 - GRID / 2);
@@ -194,6 +213,7 @@ export class BaseView {
       new PlaneGeometry(GRID, GRID),
       new MeshStandardMaterial({ color: level === 0 ? (city ? this.colors.street : this.colors.surface) : this.colors.rock, transparent: alpha < 1, opacity: alpha, depthWrite: active }),
     );
+    slab.receiveShadow = active;
     slab.rotation.x = -Math.PI / 2;
     g.add(slab);
     if (active && level === 0) {
@@ -216,17 +236,22 @@ export class BaseView {
     return g;
   }
 
-  private drawItem(g: Group, layout: BaseLayout, it: Item, st: ItemStatus, opacity: number) {
+  private drawItem(g: Group, layout: BaseLayout, it: Item, st: ItemStatus, opacity: number, occupants: Occupancy) {
     const def = ROOMS[it.type];
     const solid = opacity === 1;
     let color = new Color(def.color);
     if (st === "isolated" || st === "unpowered" || st === "shaftOnly") color = color.multiplyScalar(0.35);
-    const mat = new MeshStandardMaterial({ color, transparent: !solid || st === "building", opacity: st === "building" ? 0.55 * opacity : opacity, depthWrite: solid, roughness: 0.8, metalness: 0.1 });
+    const material = () => new MeshStandardMaterial({ color, transparent: !solid, opacity: st === "building" ? 0.55 * opacity : opacity, depthWrite: solid, roughness: 0.8, metalness: 0.1 });
     const cx = it.x + it.w / 2 - GRID / 2;
     const cz = it.y + it.h / 2 - GRID / 2;
     const progress = st === "building" ? 1 - it.workLeft / Math.max(1, layout.work(it.type, it.level)) : 1;
 
-    if (it.type === "tunnel") {
+    if (solid && (it.type !== "tunnel" || st === "building")) {
+      const room = furnish(it, st, progress, occupants.get(it.uid) ?? [], this.ticks);
+      room.position.set(cx,0,cz);
+      g.add(room);
+    } else if (it.type === "tunnel") {
+      const mat = material();
       const arms = [[0, 0]];
       for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (layout.itemAt(it.level, it.x + dx, it.y + dy)) arms.push([dx, dy]);
       for (const [dx, dy] of arms) {
@@ -235,10 +260,16 @@ export class BaseView {
         m.scale.set(dx ? along : 0.44, def.height * Math.max(0.3, progress), dy ? along : 0.44);
         m.position.set(cx + dx * 0.36, (m.scale.y / 2), cz + dy * 0.36);
         g.add(m);
+        if (solid) {
+          const stripe = new Mesh(box,new MeshStandardMaterial({color: st === "online" ? "#bde5cc" : "#814c40"}));
+          stripe.scale.set(dx ? .33 : .055,.008,dy ? .33 : .055);
+          stripe.position.set(m.position.x,def.height+.005,m.position.z);
+          g.add(stripe);
+        }
       }
     } else {
       const h = def.height * Math.max(0.12, progress);
-      const m = new Mesh(box, mat);
+      const m = new Mesh(box, material());
       m.scale.set(it.w - 0.14, h, it.h - 0.14);
       m.position.set(cx, h / 2, cz);
       g.add(m);
