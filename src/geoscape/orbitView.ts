@@ -75,6 +75,8 @@ export class OrbitView {
     this.distance += (this.targetDistance - this.distance) * Math.min(1, dt * 8);
     latLonToVector(this.lat, this.lon, this.distance, this.camera.position);
     this.camera.lookAt(0, 0, 0);
+    // HTML overlays project before WebGL renders. Publish this frame's view matrix now.
+    this.camera.updateMatrixWorld();
   }
 
   private touch() {

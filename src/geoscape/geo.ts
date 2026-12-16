@@ -85,3 +85,10 @@ export function solarTime(lon: number, utcMs: number): string {
   const m = Math.floor((((hours % 24) + 24) % 24) * 60);
   return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 }
+
+/** Keep moving text on physical pixels, including at fractional display scales. */
+export function overlayTransform(ndc: Vector3, width: number, height: number, scale: number): string {
+  const x = Math.round((1 + ndc.x) * width * scale / 2) / scale;
+  const y = Math.round((1 - ndc.y) * height * scale / 2) / scale;
+  return `translate(${x}px, ${y}px)`;
+}

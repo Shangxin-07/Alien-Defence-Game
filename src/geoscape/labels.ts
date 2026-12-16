@@ -1,7 +1,7 @@
 import { PerspectiveCamera, Vector3 } from "three";
 import { BLOCS } from "./blocs";
 import { CITIES } from "./cities";
-import { latLonToVector } from "./geo";
+import { latLonToVector, overlayTransform } from "./geo";
 
 interface Label {
   el: HTMLElement;
@@ -41,6 +41,7 @@ export class GlobeLabels {
   }
 
   update(camera: PerspectiveCamera, distance: number, width: number, height: number): void {
+    const scale = window.devicePixelRatio || 1;
     this.toCamera.copy(camera.position).normalize();
     for (const l of this.labels) {
       // Hide labels past the visible horizon (which shrinks as the camera closes in), fading toward it.
@@ -54,7 +55,7 @@ export class GlobeLabels {
       this.v.copy(l.pos).project(camera);
       l.el.hidden = false;
       l.el.style.opacity = opacity.toFixed(2);
-      l.el.style.transform = `translate(${((this.v.x + 1) / 2) * width}px, ${((1 - this.v.y) / 2) * height}px)`;
+      l.el.style.transform = overlayTransform(this.v, width, height, scale);
     }
   }
 }

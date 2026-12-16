@@ -450,8 +450,9 @@ function frame(now: number) {
   globe.setSun(subsolarPoint(clock.time));
   globe.setBorderOpacity(0.85 * Math.min(1, Math.max(0, (3.3 - view.distance) / 0.8)));
   globe.update(now, view.distance);
-  labels.update(camera, view.distance, canvas.clientWidth, canvas.clientHeight);
-  marks.update(camera, view.distance, canvas.clientWidth, canvas.clientHeight);
+  const { clientWidth, clientHeight } = canvas;
+  labels.update(camera, view.distance, clientWidth, clientHeight);
+  marks.update(camera, view.distance, clientWidth, clientHeight);
   updateHud();
   renderer.render(scene, camera);
 }

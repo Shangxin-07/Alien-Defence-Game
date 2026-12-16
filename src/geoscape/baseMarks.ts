@@ -1,5 +1,5 @@
 import { PerspectiveCamera, Vector3 } from "three";
-import { latLonToVector } from "./geo";
+import { latLonToVector, overlayTransform } from "./geo";
 
 export interface BaseMark {
   id: number;
@@ -39,6 +39,7 @@ export class BaseMarks {
   }
 
   update(camera: PerspectiveCamera, distance: number, width: number, height: number): void {
+    const scale = window.devicePixelRatio || 1;
     this.toCamera.copy(camera.position).normalize();
     const horizon = 1 / distance;
     for (const m of this.marks) {
@@ -48,7 +49,7 @@ export class BaseMarks {
       }
       this.v.copy(m.pos).project(camera);
       m.el.hidden = false;
-      m.el.style.transform = `translate(${((this.v.x + 1) / 2) * width}px, ${((1 - this.v.y) / 2) * height}px)`;
+      m.el.style.transform = overlayTransform(this.v, width, height, scale);
     }
   }
 }
