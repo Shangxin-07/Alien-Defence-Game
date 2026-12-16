@@ -1,16 +1,23 @@
 import { Campaign } from "./campaign";
+import { SAVE_VERSION } from "./save";
 import { project } from "./tech";
 
-export const SAVE_KEY = "alien-defence.campaign.v1";
+const OLD_KEY = "alien-defence.campaign.v1";
+export const SAVE_KEY = "alien-defence.campaign.v" + SAVE_VERSION;
 export const BACKUP_KEY = SAVE_KEY + ".backup";
 
 export function decodeSave(raw: string): Campaign {
   const data = JSON.parse(raw);
-  if (data?.version !== 1 || !Number.isFinite(data.time) || !Number.isFinite(new Date(data.time).getTime())
+  if (data?.version !== SAVE_VERSION || !Number.isFinite(data.time) || !Number.isFinite(new Date(data.time).getTime())
     || !Number.isFinite(data.funds) || !Number.isSafeInteger(data.nextId) || !Array.isArray(data.bases)) {
     throw new Error("Invalid campaign");
   }
   const c = Campaign.load(data);
+  if ((data.homeCity !== undefined && !c.homeCity) ||
+      (c.prologue && c.prologue.city !== c.homeCity?.name) ||
+      (c.bases.length && (!c.homeCity || c.bases.length > 1 || c.bases[0].city !== c.homeCity.name))) {
+    throw new Error("Invalid home city");
+  }
   if (c.research.active && !project(c.research.active)) throw new Error("Unknown project");
   for (const b of c.bases) {
     if (!Number.isFinite(b.lat) || !Number.isFinite(b.lon) || typeof b.name !== "string") throw new Error("Invalid base");
@@ -22,7 +29,7 @@ export function decodeSave(raw: string): Campaign {
   return c;
 }
 
-type Store = Pick<Storage, "getItem" | "setItem">;
+type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
 /** Keep unreadable data intact until the player explicitly replaces it. */
 export class CampaignStorage {
@@ -34,7 +41,11 @@ export class CampaignStorage {
 
   load(): Campaign {
     try {
-      this.original = this.storage().getItem(SAVE_KEY);
+      const store = this.storage();
+      // Retire only the pre-city war and its recovery slot, leaving preferences intact.
+      store.removeItem(OLD_KEY);
+      store.removeItem(OLD_KEY + ".backup");
+      this.original = store.getItem(SAVE_KEY);
       const campaign = this.original === null ? new Campaign() : decodeSave(this.original);
       this.protected = false;
       return campaign;

@@ -1,11 +1,12 @@
 import "./styles.css";
+import { renderCity } from "./ui/city";
 import { CampaignStorage } from "./campaign/storage";
 import { saveControls } from "./ui/saves";
 import { Color, PerspectiveCamera, Raycaster, Scene, Vector2, Vector3, WebGLRenderer } from "three";
 import { ROOMS } from "./base/rooms";
 import { fitToWork } from "./campaign/staff";
 import { closeBase, openBase } from "./base/screen";
-import { BaseRecord, Campaign, Completion, GRANT } from "./campaign/campaign";
+import { BaseRecord, Campaign, Completion } from "./campaign/campaign";
 import { BaseMarks } from "./geoscape/baseMarks";
 import { BIOMES, BIOME_ORDER, biomeAt } from "./geoscape/biomes";
 import { blocAt } from "./geoscape/blocs";
@@ -26,7 +27,7 @@ import { scavengePanel } from "./ui/panels/scavenge";
 import { sightingsPanel } from "./ui/panels/sightings";
 import { staffPanel } from "./ui/panels/staff";
 import { techPanel } from "./ui/panels/tech";
-import { MATERIALS, SUPPLY_NAMES } from "./campaign/scavenge";
+import { MATERIALS, SUPPLY_NAMES, SURVIVAL, Survival } from "./campaign/scavenge";
 
 // The geoscape screen: the globe, the command panel and the clock. The panels it opens live in
 // ui/panels/, the fights in ui/fights.ts, and the base and battle screens in base/screen.ts and
@@ -69,7 +70,7 @@ const host: FightHost = {
   },
   returnToGlobe() {
     screen.hidden = false;
-    view.enabled = true;
+    view.enabled = !campaign.homeCity;
     resize();
   },
   news: () => completed([]),
@@ -83,11 +84,47 @@ const host: FightHost = {
 
 /** The panels opened from the command panel. To add one, see ui/panel.ts. */
 const sightings = new Panel(sightingsPanel(host));
-const panels = [scavengePanel, recruitPanel, armouryPanel, allocationPanel, staffPanel, techPanel].map((make) => new Panel(make(host)));
-panels.push(sightings);
+const scavenging = new Panel(scavengePanel(host));
+const panels = [recruitPanel, armouryPanel, allocationPanel, staffPanel, techPanel].map((make) => new Panel(make(host)));
+panels.push(scavenging, sightings);
+for (const button of document.querySelectorAll(".lockedGeo")) {
+  button.addEventListener("click", () => toast("You are currently limited to this city."));
+}
 const ambush = ambushDialog(host);
 
 // ---------- Picking ----------
+const survival = $("survival") as HTMLSelectElement;
+for (const [key, preset] of Object.entries(SURVIVAL)) survival.add(new Option(preset.label, key));
+function previewSurvival() {
+  const s = SURVIVAL[survival.value as Survival];
+  $("survivalHint").textContent = `${s.food} food · ${s.medicine} medicine · ${s.ammo} clip${s.ammo === 1 ? "" : "s"} before loadout · ${Math.round(s.search * 100)}% daily search chance per scout`;
+}
+survival.value = "hard";
+survival.onchange = previewSurvival;
+previewSurvival();
+const origin = $("originCity") as HTMLSelectElement;
+for (const city of [...CITIES].sort((a,b) => a.name.localeCompare(b.name))) {
+  origin.add(new Option(city.name, city.name));
+}
+const choosingCity = () => !campaign.homeCity && !campaign.bases.length && !campaign.prologue;
+origin.onchange = () => {
+  const city = CITIES.find(c => c.name === origin.value);
+  if (city) host.suggestSite(city);
+  else {
+    picked = null;
+    globe.hideMarker();
+  }
+  refresh();
+};
+$("beginCity").onclick = () => {
+  const city = CITIES.find(c => c.name === origin.value);
+  if (!choosingCity() || !city) return;
+  campaign.startCity(city, survival.value as Survival);
+  picked = null;
+  globe.hideMarker();
+  persist();
+  playPrologue(host);
+};
 const ray = new Raycaster();
 const ndc = new Vector2();
 function pick(e: PointerEvent): LatLon | null {
@@ -222,7 +259,9 @@ function baseSummary(b: BaseRecord): string {
 
 function refreshBases() {
   $("globeFunds").textContent = money(campaign.funds);
-  $("globeGrant").textContent = campaign.bases.length ? `$${GRANT / 1e6}M in ${campaign.nextGrant}d` : "once you have a base";
+  $("localTrust").textContent = String(campaign.trust);
+  $("localAid").hidden = !campaign.localAid;
+  $("localAid").textContent = "Last response · " + campaign.localAid;
   const list = $("baseList");
   list.replaceChildren();
   for (const b of campaign.bases) {
@@ -242,19 +281,31 @@ function refreshBases() {
   const mats = MATERIALS.filter((m) => s[m]).map((m) => ` · ${s[m]} ${SUPPLY_NAMES[m].toLowerCase()}`).join("");
   $("globeSupplies").textContent = `${s.food} food (${days === Infinity ? "—" : `${days}d`}) · ${s.medicine} med · ${s.scrap} scrap · ${s.fuel} fuel · ${s.ammo} clips${mats}`;
   $("globeSupplies").className = days < 3 ? "bad" : "";
+  if (campaign.homeCity) {
+    renderCity(campaign, campaign.homeCity, {
+      found, enterBase, scavenge: id => scavenging.show(id), respond: id => sightings.show(id),
+    });
+    return;
+  }
   marks.set(
     campaign.bases.map((b) => ({ id: b.id, name: b.name, lat: b.lat, lon: b.lon, covert: b.site === "city" })),
     picked?.kind === "base" ? picked.id : null,
   );
   globe.setRadar(campaign.radar().map((r) => ({ lat: r.lat, lon: r.lon, radius: nmiToRadians(r.nmi) })));
-  const first = !campaign.bases.length;
-  $("banner").hidden = !first || !!picked;
-  const out = pro && pro.outcome !== "skipped" && pro.survivors ? `Your survivors got out of ${pro.city}. ` : "";
-  $("banner").textContent = `${out}Choose a city for your first base. It has to stay hidden, and there's no money yet: your own people will dig it out. The clock starts once it's founded.`;
 }
 
 function refreshSurvey() {
   const box = $("survey");
+  if (choosingCity()) {
+    const city = picked?.kind === "site" ? campaign.survey(picked.ll, false).city : undefined;
+    origin.value = city?.name ?? "";
+    ($("beginCity") as HTMLButtonElement).disabled = !city;
+    box.hidden = !picked;
+    box.textContent = city ? city.name + " · " + formatLatLon(city) : "Choose a marked city to begin.";
+    if (city) globe.placeMarker(city);
+    $("globeHint").hidden = true;
+    return;
+  }
   box.hidden = !picked;
   $("globeHint").hidden = !!picked;
   if (!picked) return;
@@ -278,7 +329,7 @@ function refreshSurvey() {
     <div class="row"><span>Position</span><span>${formatLatLon(at)}</span></div>
     <div class="row"><span>Territory</span><span>${escape(territory)}</span></div>
     <div class="row"><span>Base</span><span>${escape(kind)}</span></div>
-    ${s.site ? `<div class="row"><span>Cost</span><span>${s.cost ? money(s.cost) : "Paid by the council"}</span></div>` : ""}
+    ${s.site ? `<div class="row"><span>Cost</span><span>${s.cost ? money(s.cost) : "Free"}</span></div>` : ""}
     <div class="row"><span>Lighting</span><span>${lightText(at)}</span></div>
     <div class="actions">${s.reason ? `<span class="bad">${escape(s.reason)}</span>` : `<button type="button" class="go" id="foundBase">Found base here</button>`}</div>`;
   if (!s.reason) $("foundBase").addEventListener("click", () => found(ll));
@@ -291,8 +342,17 @@ function lightText(ll: LatLon): string {
 
 /** Redraws everything on the geoscape that follows the campaign: the command panel, the survey and any open panel. */
 function refresh() {
+  const local = !!campaign.homeCity;
+  screen.classList.toggle("cityMode", local);
+  screen.classList.toggle("choosingCity", choosingCity());
+  $("origin").hidden = !choosingCity();
+  $("replayPrologue").hidden = choosingCity();
+  $("cityMap").hidden = !local;
+  $("commandTitle").textContent = local ? "City command" : "Geoscape";
+  $("commandScope").textContent = local ? "Survival · " + SURVIVAL[campaign.survival].label : choosingCity() ? "Choose your starting city" : "Global defence network";
+  view.enabled = !screen.hidden && !local;
   refreshBases();
-  refreshSurvey();
+  if (!local) refreshSurvey();
   for (const p of panels) p.refresh();
   ambush.check();
   lastClock = "";
@@ -326,6 +386,8 @@ function completed(done: Completion[]) {
 // ---------- Base screen ----------
 function enterBase(b: BaseRecord) {
   host.leaveGlobe();
+  $("nav").textContent = campaign.homeCity ? "City" : "Geoscape";
+  $("baseGeo").hidden = !campaign.homeCity;
   openBase({
     name: b.name,
     place: placeOf(b),
@@ -388,12 +450,14 @@ $("replayPrologue").addEventListener("click", () => playPrologue(host));
     b.textContent = label;
     b.classList.remove("bad");
     campaign = new Campaign();
+    survival.value = "hard";
+    previewSurvival();
     clock.time = campaign.time;
     picked = null;
     globe.hideMarker();
     persist();
     refresh();
-    playPrologue(host);
+    resize();
   });
 }
 
@@ -419,6 +483,7 @@ window.addEventListener("pagehide", persist);
 function resize() {
   const w = canvas.clientWidth;
   const h = canvas.clientHeight;
+  if (!w || !h) return;
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   // On portrait screens, hold the horizontal field of view so the whole globe fits.
@@ -444,14 +509,19 @@ function frame(now: number) {
   // A run in a fight holds the clock until the player deals with it.
   if (campaign.bases.length && !campaign.ambush && !sightings.isOpen) {
     clock.tick(dt);
-    const waiting = campaign.calls.length;
+    const waiting = campaign.openCalls[0]?.id;
+    const count = campaign.calls.length;
     completed(campaign.advanceTo(clock.time));
-    if (campaign.calls.length !== waiting) sightings.refresh();
+    if (campaign.calls.length !== count || campaign.openCalls[0]?.id !== waiting) {
+      sightings.refresh();
+      if (campaign.homeCity) refreshBases();
+    }
     if (campaign.ambush) {
       clock.time = campaign.time;
       ambush.check();
     }
   }
+  if (campaign.homeCity) return updateHud();
   view.update(dt, now);
   globe.setSun(subsolarPoint(clock.time));
   globe.setBorderOpacity(0.85 * Math.min(1, Math.max(0, (3.3 - view.distance) / 0.8)));
@@ -464,5 +534,5 @@ function frame(now: number) {
 }
 requestAnimationFrame(frame);
 
-// A new war opens with the prologue.
-if (!campaign.bases.length && !campaign.prologue) playPrologue(host);
+// Reloading during the opening battle keeps the confirmed city.
+if (campaign.homeCity && !campaign.bases.length && !campaign.prologue) playPrologue(host);

@@ -39,6 +39,24 @@ describe("mission districts", () => {
   });
 });
 
+it.each(["killed", "captured", "fled"] as const)("resolves civilian safety when the outcome is %s", outcome => {
+  const { battle } = startPrologue(prologueCity(3), 3);
+  const statuses = ["sheltering", "fleeing", "guided", "safe"] as const;
+  battle.rescue = {
+    pickup: { x: 1, y: 1 },
+    people: statuses.map((status, i) => ({ status, x: 4 + i, y: 4, injured: i === 0 })),
+  };
+  if (outcome === "fled") battle.abandon();
+  else {
+    const alien = battle.aliens[0];
+    if (outcome === "killed") alien.health = 0;
+    else alien.stun = alien.health + 100;
+    battle.endTurn();
+  }
+  expect(battle.outcome).toBe(outcome);
+  expect(battle.rescue.people.map(c => c.status)).toEqual(outcome === "fled" ? statuses : statuses.map(() => "safe"));
+});
+
 it("helps a survivor on approach, evacuates and restores the original position on rewind", () => {
   const p = startPrologue(prologueCity(3),3);
   const h = {...p.battle.humans[0], x:1, y:2};

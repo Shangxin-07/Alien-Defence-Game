@@ -26,6 +26,7 @@ import { $, escape, toast as showToast, token } from "../ui/dom";
 export type Gear = Pick<Unit, "weapon" | "ammo" | "clips" | "tools">;
 
 export interface CombatResult {
+  rescued: number;
   outcome: Outcome;
   recovered: string[];
   survivors: number;
@@ -43,10 +44,11 @@ export interface CombatResult {
 /** What the combat screen needs from the game around it. */
 export interface CombatHost {
   prologue: Prologue;
+  cityMode?: boolean;
   changeDistrict?(district: District): void;
   /** The player read the results and wants to carry on. */
   finish(result: CombatResult): void;
-  /** Same night again, a different city. */
+  /** Retry the opening night. */
   retry(): void;
   /** Straight to the geoscape from the briefing. */
   skip(): void;
@@ -227,7 +229,7 @@ function districtBrief(p: Prologue) {
     ? `<label>District <select id="districtChoice">${options}</select></label>`
     : `<b>${district.name}</b>`;
   return `<p>${area} · ${district.brief}</p>
-    <p><b>Optional rescue</b> · Move next to an amber diamond to help. Civilians return to the turquoise pickup marker each round. Select Evacuated to cycle reports. A victory secures everyone already on the way.</p>${sceneOptions()}`;
+    <p><b>Optional rescue</b> · Move next to an amber diamond to help. Civilians return to the turquoise pickup marker each round. Select Evacuated to cycle reports. Defeat or capture all aliens to rescue everyone. If you withdraw, only civilians who reached pickup are safe.</p>${sceneOptions()}`;
 }
 
 /** The level name, and which way there are aliens in view that this level hides. */
@@ -1199,7 +1201,8 @@ function results(o: Outcome) {
   }));
   const fallen = b.humans.filter((u) => !alive(u)).map((u) => ({ id: u.id, name: u.name, role: u.role, deeds: { ...(u.deeds ?? emptyDeeds()) } }));
   const commanderDown = b.aliens.some((a) => a.mind?.rank === "leader" && !conscious(a));
-  const result: CombatResult = { outcome: o, recovered, survivors: survivors.length, turns: b.turn, people, fallen, tally: { ...b.tally }, commanderDown };
+  const rescued = b.rescue?.people.filter(c => c.status === "safe").length ?? 0;
+  const result: CombatResult = { rescued, outcome: o, recovered, survivors: survivors.length, turns: b.turn, people, fallen, tally: { ...b.tally }, commanderDown };
   const won = o === "captured" || o === "killed";
   const rescueLine = b.rescue ? `<p><b>${evacReadout(b)}</b> · Optional rescue</p>` : "";
   const lookBack = rewindable() ? [{ label: "Look back", run: () => openTimeline() }] : [];
@@ -1217,7 +1220,7 @@ function results(o: Outcome) {
        ${lost.length ? `<p class="dim">Left behind in the confusion: ${tally(lost).join(", ").toLowerCase()}. Autoplay doesn't search the dead the way you would.</p>` : ""}
        <h2>The team</h2><ul class="squadlist">${roll}</ul>
        ${lookBack.length ? `<p class="dim">You can still look back over the timeline and take command from an earlier round. It costs more the further back you go.</p>` : ""}`,
-      [...lookBack, { label: "Back to the geoscape", go: true, run: () => host?.finish(result) }],
+      [...lookBack, { label: host?.cityMode ? "Back to the city" : "Back to the geoscape", go: true, run: () => host?.finish(result) }],
     );
     return;
   }
@@ -1226,9 +1229,9 @@ function results(o: Outcome) {
     `<p>${t.text}</p>${rescueLine}
      ${recovered.length ? `<h2>Recovered</h2><ul class="spoillist">${recovered.map((r) => `<li>${r}</li>`).join("")}</ul>` : ""}
      <h2>Survivors</h2><ul class="squadlist">${roll}</ul>
-     <p class="dim">${won ? "This is where the war starts. Choose a city for your first base: whoever made it out moves in and goes to work." : "The war starts anyway, without anything to show for tonight."}</p>`,
+     <p class="dim">${won ? `The resistance begins here in ${escape(host!.prologue.city.name)}. The survivors are ready to get to work.` : "The war starts anyway, without anything to show for tonight."}</p>`,
     won
-      ? [{ label: "Continue to the geoscape", go: true, run: () => host?.finish(result) }]
+      ? [{ label: host?.cityMode ? "Continue to the city" : "Continue to the geoscape", go: true, run: () => host?.finish(result) }]
       : [
           { label: "Go on without it", run: () => host?.finish(result) },
           { label: "Try again", go: true, run: () => host?.retry() },

@@ -1240,7 +1240,7 @@ export class Battle {
   private finish(o: Outcome) {
     this.outcome = o;
     if (o === "captured" || o === "killed") {
-      for (const c of this.rescue?.people ?? []) if (c.status === "guided") c.status = "safe";
+      for (const c of this.rescue?.people ?? []) c.status = "safe";
     }
     this.events.push({ kind: "end", outcome: o });
   }

@@ -13,6 +13,7 @@ import { Attributes, CIVILIAN, FIGHTER, Profile, Skills, Template, buildRate, de
 export type Fulfillment = "food" | "medicine" | "family" | "revenge" | "bed" | "none";
 
 export interface Candidate {
+  rescued?: boolean;
   id: number;
   name: string;
   role: string;

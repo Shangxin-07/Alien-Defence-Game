@@ -1,3 +1,4 @@
+import { CITIES } from "../geoscape/cities";
 import { genderFor } from "../tactical/gender";
 import { BaseLayout, SavedBase } from "../base/layout";
 import type { Habits } from "../tactical/adapt";
@@ -5,20 +6,17 @@ import type { RaceId } from "../tactical/aliens";
 import { GEAR, Stores, emptyStores, legacyKit } from "./armoury";
 import type { BaseRecord, Campaign, PrologueRecord } from "./campaign";
 import type { Candidate, Pledge } from "./recruit";
-import { Place, Run, START_SUPPLIES, Supplies, Traded, emptySupplies, startPlaces } from "./scavenge";
+import { SURVIVAL, Survival, Place, Run, START_SUPPLIES, Supplies, Traded, emptySupplies, startPlaces } from "./scavenge";
 import type { Call, Vehicle } from "./sightings";
 import { LIAISON, Person, settle } from "./staff";
 import type { ResearchState } from "./tech";
 import { buildRate, deriveStats, inferProfile, researchAptitude } from "../tactical/attributes";
 import { Departed, fillRecord } from "./record";
 
-/**
- * The campaign as it's kept in the browser. Saves from older versions of the game must still load,
- * so a field added later is optional here and `restore` gives it a default (or works it out) when
- * it's missing. Never rename or drop a field: add a new one and upgrade the old one in `restore`.
- */
+/** Version two starts with a player-selected home city. */
+export const SAVE_VERSION = 2;
 export interface SavedCampaign {
-  version: 1;
+  version: typeof SAVE_VERSION;
   randomState?: number;
   /** Missing in saves from before scavenging existed. */
   supplies?: Supplies;
@@ -43,7 +41,11 @@ export interface SavedCampaign {
   /** Missing in saves from before the armoury existed. */
   armoury?: Partial<Stores>;
   looseClips?: number;
-  /** Missing in saves from before the prologue existed. */
+  homeCity?: string;
+  survival?: Survival;
+  localAid?: string;
+  trust?: number;
+  rescuesSinceVolunteer?: number;
   prologue?: PrologueRecord | null;
   /** Missing in saves from before staff existed. */
   staff?: Person[];
@@ -59,11 +61,16 @@ export interface SavedCampaign {
 
 export function toSave(c: Campaign): SavedCampaign {
   return {
-    version: 1,
+    version: SAVE_VERSION,
     randomState: c.random.state,
     time: c.time,
     funds: c.funds,
     nextId: c.ids.base,
+    homeCity: c.homeCity?.name,
+    survival: c.survival,
+    localAid: c.localAid,
+    trust: c.trust,
+    rescuesSinceVolunteer: c.rescuesSinceVolunteer,
     prologue: c.prologue,
     staff: c.staff,
     research: c.research,
@@ -95,11 +102,16 @@ export function toSave(c: Campaign): SavedCampaign {
 
 /** Fills a new campaign from a save, upgrading saves made before later features existed. */
 export function restore(c: Campaign, data: SavedCampaign): void {
-  if (data.version !== 1) throw new Error("Unknown save version");
+  if (data.version !== SAVE_VERSION) throw new Error("Unknown save version");
   if (data.randomState !== undefined) c.random.state = data.randomState >>> 0;
   c.time = data.time;
   c.funds = data.funds;
   c.ids.base = data.nextId;
+  c.trust = data.trust ?? 0;
+  c.rescuesSinceVolunteer = data.rescuesSinceVolunteer ?? 0;
+  c.localAid = data.localAid ?? "";
+  c.survival = data.survival && Object.hasOwn(SURVIVAL, data.survival) ? data.survival : "hard";
+  c.homeCity = CITIES.find(city => city.name === data.homeCity);
   c.prologue = data.prologue ?? null;
   c.ids.person = data.nextPerson ?? 1;
   if (data.supplies) c.supplies = { ...START_SUPPLIES, ...data.supplies };
@@ -130,6 +142,9 @@ export function restore(c: Campaign, data: SavedCampaign): void {
     c.enlist(Array.from({ length: n }, (_, i) => ({ ...LIAISON, name: `Survivor ${i + 1}`, role: "Survivor" })));
   }
   for (const b of data.bases) c.bases.push({ ...b, layout: BaseLayout.load(b.layout) });
+  if (c.homeCity) for (const p of c.staff) {
+    if (p.duties?.includes("recruit")) c.allocate(p.id, p.duties, p.locked ? "lock" : "prefer");
+  }
   for (const p of c.staff) if (p.base === null && c.bases[0]) p.base = c.bases[0].id;
   // Saves from before records: everyone starts a clean one, as if they'd been there from day one.
   for (const p of c.staff) p.record = fillRecord(p.record, 0, "With you before records were kept");

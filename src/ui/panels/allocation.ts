@@ -5,10 +5,12 @@ import { $, escape, summaryButton } from "../dom";
 import type { PanelSpec, Ui } from "../panel";
 import { doing, fillJobs } from "../people";
 
+const assignable = DUTIES.filter(d => d !== "recruit");
+
 /** Duties nobody can be given any more, because everyone is locked to something else. */
 function allocGaps(campaign: Campaign): Duty[] {
   if (!campaign.staff.length) return [];
-  return DUTIES.filter((d) => campaign.staff.every((p) => dutyClash(p, d)?.locked));
+  return assignable.filter((d) => campaign.staff.every((p) => dutyClash(p, d)?.locked));
 }
 
 /** Unit allocation: which duties each person is meant for, and how firmly. */
@@ -26,7 +28,7 @@ export function allocationPanel(ui: Ui): PanelSpec {
     const gaps = allocGaps(campaign);
     $("allocGaps").innerHTML = gaps.map((d) => `<li>Nobody can be put on ${escape(DUTY_NAMES[d].toLowerCase())}: everyone is locked to something else.</li>`).join("");
     const table = $("allocTable");
-    table.innerHTML = `<thead><tr><th>Person</th><th>Hold</th>${DUTIES.map((d) => `<th title="${escape(DUTY_NAMES[d])}">${escape(DUTY_SHORT[d])}</th>`).join("")}<th>At home</th></tr></thead><tbody></tbody><tfoot></tfoot>`;
+    table.innerHTML = `<thead><tr><th>Person</th><th>Hold</th>${assignable.map((d) => `<th title="${escape(DUTY_NAMES[d])}">${escape(DUTY_SHORT[d])}</th>`).join("")}<th>At home</th></tr></thead><tbody></tbody><tfoot></tfoot>`;
     const body = table.querySelector("tbody")!;
     const change = (fn: () => void) => () => {
       fn();
@@ -61,7 +63,7 @@ export function allocationPanel(ui: Ui): PanelSpec {
       );
       holdCell.appendChild(holdSel);
       tr.appendChild(holdCell);
-      for (const d of DUTIES) {
+      for (const d of assignable) {
         const td = document.createElement("td");
         const box = document.createElement("input");
         box.type = "checkbox";
@@ -70,7 +72,7 @@ export function allocationPanel(ui: Ui): PanelSpec {
         box.addEventListener(
           "change",
           change(() => {
-            const duties = DUTIES.filter((x) => (x === d ? box.checked : !!p.duties?.includes(x)));
+            const duties = assignable.filter((x) => (x === d ? box.checked : !!p.duties?.includes(x)));
             campaign.allocate(p.id, duties, holdOf(p) === "any" ? "prefer" : holdOf(p));
           }),
         );
@@ -90,7 +92,7 @@ export function allocationPanel(ui: Ui): PanelSpec {
     }
     const foot = table.querySelector("tfoot")!;
     const tr = document.createElement("tr");
-    tr.innerHTML = `<td>Assigned</td><td></td>${DUTIES.map((d) => {
+    tr.innerHTML = `<td>Assigned</td><td></td>${assignable.map((d) => {
       const n = campaign.staff.filter((p) => p.duties?.includes(d)).length;
       return `<td${gaps.includes(d) ? ' class="bad"' : ""}>${gaps.includes(d) ? "none" : n}</td>`;
     }).join("")}<td></td>`;

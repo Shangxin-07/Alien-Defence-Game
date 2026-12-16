@@ -1,4 +1,26 @@
-# Food playtest: self-sufficiency by headcount
+# City survival playtest
+
+The Hard city preset starts with 16 food and no grant. Run
+`npx vite-node scripts/sim-food.ts city 100` for 100 seeds per crew size. The bot prioritises
+construction and food, searches for new sites, flees ambushes and takes no purchases, new
+recruits or rescue gifts. It starts with healthy staff. It tests the economy in isolation.
+A run succeeds when the farms feed the remaining crew within 365 days.
+
+| Starting crew | Reached production | Kept everyone | Median day | Mean hungry person-days |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 100% | 100% | 246 | 5.08 |
+| 2 | 100% | 91% | 151 | 12.39 |
+| 3 | 100% | 93% | 113 | 7.29 |
+| 4 | 100% | 96% | 95 | 7.08 |
+
+In the first run, 24 of 100 solo crews failed to reach production. An injured survivor with
+no food could neither heal nor scavenge. Neighbours now bring one meal a day when nobody is
+fit to go out, nobody is away and there is no food. This ends as soon as someone can work.
+The figures above include that change. The test does not measure combat losses, player
+learning time or the cost of diverting staff to research or rescue missions.
+
+## Earlier economy with grants
+
 
 Mike's question (2026-10-25): with one food per person per day, is self-sufficiency impossible for some population sizes? Most prologues should end with about 3 alive, so 3 is the case that matters most. More people should make it easier through manpower, but must cost food: hard is fine, impossible is not.
 

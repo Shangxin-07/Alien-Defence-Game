@@ -18,6 +18,7 @@ it("takes a squad through the opening, a base, a saved encounter and the next da
   playOut(first, "aggressive", rand);
   const survivors = first.humans.filter(alive);
   let c = new Campaign();
+  c.homeCity = city;
   c.rand = rand;
   c.recordPrologue({ city: city.name, outcome: first.outcome!, recovered: SPOILS[first.outcome!],
     survivors: survivors.length, turns: first.turn });

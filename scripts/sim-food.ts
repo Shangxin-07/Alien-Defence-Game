@@ -4,6 +4,7 @@
  * market, building) towards hydroponic farms that feed everyone.
  *
  *   npx vite-node scripts/sim-food.ts [seeds] [max headcount] [min headcount]
+ *   npx vite-node scripts/sim-food.ts city 100   (Hard, no grants, aid or market)
  *   NO_MARKET=1 npx vite-node scripts/sim-food.ts   (black market shut)
  *
  * For each headcount it tries every play style in POLICIES on a few seeds, keeps the one that loses
@@ -12,6 +13,7 @@
  * The bot always runs from ambushes rather than fighting, puts everyone on construction (nobody on
  * research) and ignores sighting calls, so it shows what a careful player can do with food alone.
  */
+import { CITIES } from "../src/geoscape/cities";
 import { Campaign } from "../src/campaign/campaign";
 import { SCRAP_VALUE, type RoomId } from "../src/base/rooms";
 import { BUILD_BY_ROLE } from "../src/campaign/staff";
@@ -24,6 +26,7 @@ import type { Stats } from "../src/tactical/rules";
 
 const LONDON = { lat: 51.51, lon: -0.13 };
 const HORIZON = 365;
+const cityTrial = process.argv[2] === "city";
 
 const SURVIVORS: { role: string; stats: Stats }[] = [
   { role: "Army reservist", stats: { tu: 60, health: 38, bravery: 60, reactions: 55, accuracy: 68, melee: 50, armour: 0 } },
@@ -113,6 +116,7 @@ export function simulate(n: number, seed: number, policy: Policy): Result {
   const rand = mulberry32(seed);
   const c = new Campaign();
   c.rand = rand;
+  if (cityTrial) c.startCity(CITIES.find(city => city.name === "London")!);
   const base = c.found(LONDON, true);
   const people = Array.from({ length: n }, (_, i) => {
     const t = i < SURVIVORS.length ? SURVIVORS[i] : RECRUIT;
@@ -186,7 +190,7 @@ export function simulate(n: number, seed: number, policy: Policy): Result {
       if (place) c.startRun(place.id, free().slice(0, Math.min(policy.team, MAX_TEAM, avail())), policy.days);
     }
     const knownFood = c.places.reduce((t, p) => t + p.stock.food, 0);
-    if (knownFood < c.mouths * 10 && !c.runs.some((r) => r.search) && avail() > 0) {
+    if ((knownFood < Math.max(cityTrial ? 12 : 0, c.mouths * 10) || (cityTrial && shortfall() > 0 && !c.places.some(p => p.stock.scrap))) && !c.runs.some((r) => r.search) && avail() > 0) {
       c.startSearch(free().slice(0, Math.min(MAX_SEARCHERS, avail())), 3);
     }
 
@@ -235,6 +239,10 @@ function summarise(n: number, seeds: number, policy: Policy) {
   };
 }
 
+if (cityTrial) {
+  for (const n of [1,2,3,4]) console.log(summarise(n, Number(process.argv[3] ?? 100), {foodDays:6, team:2, days:2, keepHome:0, buyBelow:0}));
+  process.exit(0);
+}
 const seeds = Number(process.argv[2] ?? 100);
 const maxN = Number(process.argv[3] ?? 8);
 console.log(`seeds ${seeds}, horizon ${HORIZON} days, ${POLICIES.length} policies tried per headcount`);

@@ -139,21 +139,6 @@ button:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
 .survey .bad, .tl .bad { color: var(--alert); }
 #globeScreen button.go { width: 100%; background: var(--amber); color: var(--void); border-color: var(--amber); font-family: var(--display); font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; }
 #globeScreen button.go:hover { background: #f4c063; }
-.banner {
-  position: fixed;
-  top: calc(12px + env(safe-area-inset-top, 0px));
-  left: 50%;
-  translate: -50% 0;
-  max-width: min(420px, calc(100% - 32px - 2 * 250px));
-  background: var(--panel);
-  border: 1px solid var(--amber);
-  color: var(--amber);
-  padding: 8px 12px;
-  font-size: 12px;
-  line-height: 1.5;
-  text-align: center;
-  pointer-events: none;
-}
 #baseMarks .basemark {
   position: absolute;
   left: 0;
@@ -178,16 +163,12 @@ button:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
 .basemark.selected { color: var(--amber); }
 .basemark.selected i { border-color: var(--amber); background: var(--amber); }
 #baseMarks .basemark:hover { border: 0; color: var(--ink); }
-@media (max-width: 900px) {
-  .banner { top: auto; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); max-width: calc(100% - 32px); }
-}
 @media (max-width: 560px) {
   .tl h1, .tl h2, .hint { display: none; }
   /* Clock across the top, command panel tucked under it on the left. */
   .tr { left: 16px; max-width: none; }
   .tl { top: calc(144px + env(safe-area-inset-top, 0px)); width: 46%; padding: 8px; max-height: calc(100% - 144px - 250px); overflow-y: auto; }
   .baselist { max-height: 22vh; }
-  .banner { bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
   .bloc { font-size: 10px; letter-spacing: 0.14em; }
   .clock { font-size: 17px; }
   .tr { grid-template-columns: minmax(0, 1fr); }

@@ -15,7 +15,7 @@ import {
   MEDICINE_DAYS, Pledge, RECRUIT_LOYALTY, STEAL_BELOW, rollCandidate, rollDrifter,
 } from "./recruit";
 import {
-  MAX_RECRUITERS, MAX_SEARCHERS, DESERT_AFTER, DESERT_CHANCE, MAX_RUN_DAYS, MAX_TEAM, Material, Place, RATION, Run, SEARCH_CHANCE,
+  MAX_RECRUITERS, MAX_SEARCHERS, DESERT_AFTER, DESERT_CHANCE, MAX_RUN_DAYS, MAX_TEAM, Material, Place, RATION, Run, SEARCH_CHANCE, SCRAP_SALE, SURVIVAL, Survival,
   MARKET_EASE, MARKET_RISE, START_SUPPLIES, SiteId, Supplies, Traded, addSupplies, isEmpty, marketCost, placeless, rollPlace, runWhere, startPlaces, dayLoot, dayRisk, describeSupplies, emptySupplies,
 } from "./scavenge";
 import { ROOMS } from "../base/rooms";
@@ -40,6 +40,7 @@ import { Deeds, addDeeds } from "../tactical/deeds";
 export const DAY_MS = 86_400_000;
 /** Nobody is paying you yet: the opening is built by hand. */
 export const START_FUNDS = 0;
+export const WALK_IN_TRUST = 20;
 /** Until governments take notice, the council sends what it can scrape together, once a month. */
 export const GRANT = 1_000_000;
 export const GRANT_DAYS = 30;
@@ -86,6 +87,7 @@ export interface Completion {
 
 /** How the opening night went, and what it brought home. */
 export interface PrologueRecord {
+  rescued?: number;
   city: string;
   outcome: Outcome | "skipped";
   recovered: string[];
@@ -97,6 +99,7 @@ export const prologueWon = (p: PrologueRecord | null) => p?.outcome === "capture
 
 /** How a fight on a scavenging run ended, and who walked away. */
 export interface AmbushResult {
+  rescued?: number;
   outcome: Outcome;
   /** One item per alien brought down. Missing means the old rule: one body or prisoner for a win. */
   recovered?: string[];
@@ -135,6 +138,28 @@ export class Campaign {
   time = CAMPAIGN_START;
   funds = START_FUNDS;
   readonly bases: BaseRecord[] = [];
+  /** Set when a new resistance chooses its city. Empty while choosing on the globe. */
+  homeCity?: City;
+  survival: Survival = "hard";
+
+  startCity(city: City, survival: Survival = "hard") {
+    if (this.homeCity || this.prologue || this.bases.length) throw new Error("Campaign already started");
+    this.homeCity = city;
+    this.survival = survival;
+    const { food, medicine, ammo } = SURVIVAL[survival];
+    Object.assign(this.supplies, { food, medicine, ammo });
+  }
+
+  get searchChance() {
+    return this.homeCity ? SURVIVAL[this.survival].search : SEARCH_CHANCE;
+  }
+
+  sellScrap(n: number) {
+    if (!Number.isSafeInteger(n) || n <= 0 || n > this.supplies.scrap) throw new Error("Invalid scrap sale");
+    this.supplies.scrap -= n;
+    this.funds += n * SCRAP_SALE;
+  }
+
   /** Null until the prologue has been played or skipped. */
   prologue: PrologueRecord | null = null;
   /** Everyone working for you. */
@@ -181,6 +206,35 @@ export class Campaign {
   readonly random = new RandomStream(Math.floor(Math.random() * 2 ** 32));
   rand: () => number = this.random.next;
 
+  /** Latest response stays visible after the battle, even across a reload. */
+  localAid = "";
+  trust = 0;
+  rescuesSinceVolunteer = 0;
+
+  private localSupport(rescued: number, cleared: boolean, answered: boolean) {
+    if (!this.homeCity) return;
+    const gain = rescued + Number(cleared) + Number(answered);
+    if (!gain) return;
+    this.trust += gain;
+    let food = 0, cash = 0, volunteers = 0;
+    for (let i = 0; i < rescued; i++) {
+      const roll = this.rand();
+      if (++this.rescuesSinceVolunteer >= 5 || roll < .2) {
+        this.rescuesSinceVolunteer = 0;
+        const c = rollCandidate(this.ids.candidate++, this.bases[0]?.id ?? this.ids.base, this.day, this.rand);
+        this.candidates.push({ ...c, rescued: true, wants: "none", amount: 0 });
+        volunteers++;
+      } else if (roll < .6) food += 3;
+      else if (roll < .8) cash += 15_000;
+    }
+    this.supplies.food += food;
+    this.funds += cash;
+    const gifts = [food && `+${food} food`, cash && `+$${cash / 1000}k`,
+      volunteers && `${volunteers} volunteer${volunteers === 1 ? "" : "s"} in Recruitment`].filter(Boolean);
+    this.localAid = [`${rescued} rescued`, `+${gain} trust`, ...gifts].join(" · ");
+    this.news.push(this.localAid);
+  }
+
   /** Records the prologue. A replay never throws away a better result. */
   recordPrologue(r: PrologueRecord): void {
     if (prologueWon(this.prologue) && !prologueWon(r)) return;
@@ -190,6 +244,7 @@ export class Campaign {
       this.stock(["plasmaPistol"]);
       if (this.staff.length) this.quartermaster();
     }
+    if (!this.prologue) this.localSupport(r.rescued ?? 0, prologueWon(r), false);
     this.prologue = r;
   }
 
@@ -311,9 +366,9 @@ export class Campaign {
     const base = this.bases.some((b) => b.id === c.base) ? c.base : (this.bases[0]?.id ?? null);
     const p: Person = {
       id: this.ids.person++, name: c.name, role: c.role, gender: c.gender ?? genderFor(c.name), attributes: c.attributes, skills: c.skills, stats: { ...c.stats }, health: c.stats.health, aptitude: c.aptitude, build: c.build,
-      base, job: "construction", loyalty: c.wants === "none" ? DRIFTER_LOYALTY : RECRUIT_LOYALTY,
+      base, job: "construction", loyalty: !c.rescued && c.wants === "none" ? DRIFTER_LOYALTY : RECRUIT_LOYALTY,
       kit: c.kit ? { ...c.kit } : arrivalKit(c.role, this.rand),
-      record: newRecord(this.day, c.wants === "none" ? "Drifted in off the streets" : `Talked into joining (${c.role.toLowerCase()})`),
+      record: newRecord(this.day, c.rescued ? "Volunteered after a rescue" : c.wants === "none" ? "Drifted in off the streets" : `Talked into joining (${c.role.toLowerCase()})`),
     };
     const recruiter = c.by === undefined ? undefined : this.person(c.by);
     if (recruiter) {
@@ -407,8 +462,12 @@ export class Campaign {
   /** A searcher's day: maybe somewhere nobody has stripped yet. */
   private searchDay(run: Run) {
     for (let i = 0; i < run.team.length; i++) {
-      if (this.rand() >= SEARCH_CHANCE) continue;
-      const place = rollPlace(this.ids.place++, this.rand);
+      if (this.rand() >= this.searchChance) continue;
+      // Searchers follow leads for essentials when the known sites are running dry.
+      const left = (key: "food" | "scrap") => this.places.reduce((n, p) => n + p.stock[key], 0);
+      const priority = !this.homeCity ? undefined : left("food") < Math.max(12, this.mouths * 5) ? "grocery"
+        : left("scrap") < 20 ? "industrial" : undefined;
+      const place = rollPlace(this.ids.place++, this.rand, priority);
       this.places.push(place);
       run.found = (run.found ?? 0) + 1;
       const p = this.person(run.team[i]);
@@ -549,6 +608,7 @@ export class Campaign {
    */
   checkRun(where: number | SiteId, team: number[], days: number): string | null {
     if (!this.bases.length) return "You need a base to go out from";
+    if (this.homeCity && where === "streets") return "Rescue civilians to find volunteers";
     if (!placeless(where) && !this.findPlace(where)) return "Nobody knows a place like that any more";
     if (!team.length) return "Pick who goes";
     if (team.length > MAX_TEAM) return `No more than ${MAX_TEAM} on a run`;
@@ -579,7 +639,7 @@ export class Campaign {
   allocate(personId: number, duties: Duty[], hold: Hold): void {
     const p = this.person(personId);
     if (!p) throw new Error("No such person");
-    const set = [...new Set(duties)];
+    const set = [...new Set(duties)].filter(d => !this.homeCity || d !== "recruit");
     if (hold === "any" || !set.length) {
       delete p.duties;
       delete p.locked;
@@ -673,6 +733,7 @@ export class Campaign {
       this.news.push("Word gets round that you came when called");
     }
     if (dead.length) this.news.push(`Lost on the run: ${dead.map((p) => p.name).join(", ")}`);
+    this.localSupport(result.rescued ?? 0, won, !!run.call);
     this.endRun(run, spoils.share);
     this.backfill();
   }
@@ -853,12 +914,16 @@ export class Campaign {
     }
   }
 
-  /** If everyone is gone, the council sends someone: losing people is never the end. */
+  private get fallback() {
+    return this.homeCity ? { ...LIAISON, name: "Local volunteer" } : LIAISON;
+  }
+
+  /** A local steps up if the entire team is lost. */
   private backfill() {
     if (this.staff.length) return;
-    this.join({ ...LIAISON, stats: { ...LIAISON.stats }, id: this.ids.person++, base: this.bases[0]?.id ?? null, job: "construction", kit: legacyKit(LIAISON.role), record: newRecord(this.day, "Sent by the council") });
+    this.join({ ...this.fallback, stats: { ...LIAISON.stats }, id: this.ids.person++, base: this.bases[0]?.id ?? null, job: "construction", kit: legacyKit(LIAISON.role), record: newRecord(this.day, this.homeCity ? "Stepped up to keep the shelter going" : "Sent by the council") });
     this.quartermaster();
-    this.news.push("With nobody left, the council sends a liaison");
+    this.news.push(this.homeCity ? "A local volunteer has taken over the shelter" : "With nobody left, the council sends a liaison");
   }
 
   /** How much trouble a team gets into next to an ordinary one, from its best lookout. */
@@ -902,7 +967,7 @@ export class Campaign {
       return;
     }
     if (run.recruit) {
-      this.recruitDay(run);
+      if (!this.homeCity) this.recruitDay(run);
       if (--run.daysLeft <= 0) this.endRun(run);
       return;
     }
@@ -970,8 +1035,7 @@ export class Campaign {
   }
 
   /**
-   * Takes on the people who walked out of the prologue, once. If nobody did, the council
-   * sends a liaison, so there is always someone to do the work.
+   * Takes on the people who walked out of the prologue, once. A volunteer keeps the shelter going if nobody survived.
    */
   enlist(people: (Omit<Person, "id" | "base" | "job"> & { deeds?: Deeds })[], fallen: { name: string; role: string; deeds: Deeds }[] = []): void {
     if (this.staff.length) return;
@@ -988,9 +1052,9 @@ export class Campaign {
       return r;
     };
     // One keeps the notes, everyone else digs. The first job is getting underground.
-    (people.length ? people : [LIAISON]).forEach((p, i) => {
+    (people.length ? people : [this.fallback]).forEach((p, i) => {
       const { deeds, ...person } = p as typeof p & { deeds?: Deeds };
-      const record = people.length ? firstNight(deeds) : newRecord(this.day, "Sent by the council");
+      const record = people.length ? firstNight(deeds) : newRecord(this.day, this.homeCity ? "Stepped up to keep the shelter going" : "Sent by the council");
       const joined: Person = { ...person, gender: person.gender ?? genderFor(person.name), stats: { ...p.stats }, id: this.ids.person++, base, job: i === 0 ? "research" : "construction", kit: p.kit ? { ...p.kit } : legacyKit(p.role), record };
       this.join(joined);
       // The first night taught them something too, and may have cost them.
@@ -1109,6 +1173,11 @@ export class Campaign {
       r.days[job] = (r.days[job] ?? 0) + 1;
       if (job === "construction" && p.base !== null) this.improve(p, scale(DAY_PRACTICE.construction, workPace(p)), "construction");
     }
+    // Hunger prevents healing. Neighbours feed one patient until somebody can scavenge.
+    if (this.homeCity && this.staff.length && !this.staff.some(p => p.away || fitToWork(p)) && this.supplies.food < RATION) {
+      this.supplies.food = RATION;
+      this.news.push("Neighbours brought a meal for an injured survivor");
+    }
     this.eat();
     dailyCare(this.staff, this.supplies, (nurse, p) => this.improve(nurse, NURSED, `nursed:${p.id}`));
     this.keepPromises(day);
@@ -1142,12 +1211,17 @@ export class Campaign {
       for (const item of base.layout.workDay()) done.push({ base, item });
     }
     this.harvest();
+    if (this.homeCity && this.bases.length && this.trust >= WALK_IN_TRUST && day % 7 === 0 && this.rand() < .35) {
+      const visitor = rollCandidate(this.ids.candidate++, this.bases[0].id, day, this.rand);
+      this.candidates.push(visitor);
+      this.news.push(`${visitor.name} heard about your work and wants to join. Check Recruitment.`);
+    }
     if (this.bases.length && this.rand() < CALL_CHANCE) {
       const base = this.bases[Math.floor(this.rand() * this.bases.length)];
       this.calls.push(rollCall(this.ids.call++, base.id, this.time + this.rand() * DAY_MS, this.rand));
     }
     for (const k of Object.keys(this.market) as Traded[]) this.market[k] = 1 + (this.market[k] - 1) * MARKET_EASE;
-    if (day > 0 && day % GRANT_DAYS === 0) {
+    if (!this.homeCity && day > 0 && day % GRANT_DAYS === 0) {
       this.funds += GRANT;
       this.news.push(`The council sends $${(GRANT / 1e6).toFixed(1)}M`);
     }
@@ -1167,6 +1241,8 @@ export class Campaign {
     if (city) ll = city;
     const cost = site && this.bases.length ? FOUNDING_COST[site] : 0;
     const out = (reason: string | null): Survey => ({ site, city, cost, reason });
+    if (this.homeCity && this.bases.length) return out("Only one base can operate during the city phase");
+    if (this.homeCity && city?.name !== this.homeCity.name) return out(`Establish your base in ${this.homeCity.name}`);
     if (!site) return out("Bases need dry land");
     if (this.bases.length >= MAX_BASES) return out(`Command can't run more than ${MAX_BASES} bases`);
     if (!this.bases.length && site !== "city") return out("The first base has to be hidden in a city");

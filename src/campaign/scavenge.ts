@@ -18,6 +18,15 @@ export const SUPPLY_NAMES: Record<Supply, string> = { food: "Food", medicine: "M
 /** What the survivors scraped together on the first night: about a week of food for four, and two spare clips. */
 export const START_SUPPLIES: Supplies = { food: 30, medicine: 3, scrap: 0, fuel: 0, ammo: 2, arms: 0, chemicals: 0, alloy: 0, cells: 0, cores: 0 };
 
+/** City survival changes stores and scouting, leaving tactical odds alone. */
+export const SURVIVAL = {
+  supported: { label: "Supported", food: 30, medicine: 5, ammo: 4, search: 0.45 },
+  hard: { label: "Hard", food: 16, medicine: 2, ammo: 1, search: 0.30 },
+  desperate: { label: "Desperate", food: 10, medicine: 1, ammo: 0, search: 0.22 },
+};
+export type Survival = keyof typeof SURVIVAL;
+export const SCRAP_SALE = 5_000;
+
 /** Everyone eats this much a day, at a base or out on a run. */
 export const RATION = 1;
 /** Days without food before hungry people start to walk out. */
@@ -153,13 +162,14 @@ const KIND_NAMES: Record<ScavengeKind, string[]> = {
 };
 
 /** Somewhere new that a searcher turned up. Most places have already been picked at by someone. */
-export function rollPlace(id: number, rand: () => number): Place {
+export function rollPlace(id: number, rand: () => number, priority?: ScavengeKind): Place {
   let r = rand();
   let kind: ScavengeKind = "homes";
   for (const [k, w] of FIND_WEIGHTS) {
     kind = k;
     if ((r -= w) < 0) break;
   }
+  if (priority) kind = priority;
   const scale = 0.4 + rand() * 0.8;
   const stock = emptySupplies();
   for (const [k, n] of Object.entries(STOCK[kind]) as [Supply, number][]) stock[k] = Math.max(1, Math.round(n * scale));

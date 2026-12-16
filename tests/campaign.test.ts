@@ -303,3 +303,21 @@ describe("construction skill", () => {
     expect(buildSkill(copy.staff[0])).toBe(1.15);
   });
 });
+
+describe("City campaign", () => {
+  const perth = CITIES.find(c => c.name === "Perth")!;
+
+  it("keeps the chosen city through the briefing, founding and reload", () => {
+    const fresh = new Campaign();
+    fresh.homeCity = perth;
+    const opening = Campaign.load(fresh.save());
+    expect(opening.homeCity).toEqual(perth);
+    expect(() => opening.found(LONDON, true)).toThrow(/Perth/);
+    opening.recordPrologue({ city: perth.name, outcome: "skipped", recovered: [], survivors: 0, turns: 0 });
+    expect(opening.found(perth, true).city).toBe("Perth");
+    const local = Campaign.load(opening.save());
+    local.funds = 1e9;
+    expect(() => local.found(LAGOS, true)).toThrow(/one base/);
+    expect(local.bases).toHaveLength(1);
+  });
+});

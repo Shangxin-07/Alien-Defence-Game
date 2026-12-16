@@ -2,7 +2,7 @@ import { priceShare } from "../../tactical/attributes";
 import { profileOf } from "../../campaign/staff";
 import { SCRAP_VALUE } from "../../base/rooms";
 import { Duty, dutyOf } from "../../campaign/allocation";
-import { MARKET_LOT, MARKET_PRICE, MAX_RUN_DAYS, MAX_SEARCHERS, MAX_TEAM, Run, SEARCH_CHANCE, SITES, Traded, cleanChance, describeSupplies, runWhere } from "../../campaign/scavenge";
+import { MARKET_LOT, MARKET_PRICE, MAX_RUN_DAYS, MAX_SEARCHERS, MAX_TEAM, Run, SCRAP_SALE, SITES, Traded, cleanChance, describeSupplies, runWhere } from "../../campaign/scavenge";
 import { $, addItem, choiceButton, dayOptions, money, segmented, sendState, summaryButton } from "../dom";
 import type { PanelSpec, Ui } from "../panel";
 import { fillTeam, teamNames } from "../people";
@@ -31,7 +31,7 @@ export function scavengePanel(ui: Ui): PanelSpec {
     const s = campaign.supplies;
     const days = campaign.foodDays;
     $("supplyRows").innerHTML = `
-      <div class="row"><span>Food</span><span${days < 3 ? ' class="bad"' : ""}>${s.food}, ${days === Infinity ? "nobody to feed" : `${days} day${days === 1 ? "" : "s"} for ${campaign.staff.length}`}</span></div>
+      <div class="row"><span>Food</span><span${days < 3 ? ' class="bad"' : ""}>${s.food}, ${days === Infinity ? "nobody to feed" : `${days} day${days === 1 ? "" : "s"} for ${campaign.mouths}`}</span></div>
       <div class="row"><span>Medicine</span><span>${s.medicine}</span></div>
       <div class="row"><span>Scrap</span><span>${s.scrap} (worth ${money(s.scrap * SCRAP_VALUE)} in rooms)</span></div>
       <div class="row"><span>Fuel</span><span>${s.fuel}</span></div>
@@ -39,6 +39,21 @@ export function scavengePanel(ui: Ui): PanelSpec {
 
     const market = $("marketRows");
     market.replaceChildren();
+    const sale = document.createElement("div");
+    sale.className = "sendrow";
+    sale.innerHTML = `<span class="dim">Scrap sells for ${money(SCRAP_SALE)} each. Building with it saves ${money(SCRAP_VALUE)}.</span>`;
+    for (const n of [1, 5]) {
+      const button = document.createElement("button");
+      button.textContent = `Sell ${n} scrap`;
+      button.disabled = s.scrap < n;
+      button.onclick = () => {
+        campaign.sellScrap(n);
+        ui.persist();
+        ui.refresh();
+      };
+      sale.append(button);
+    }
+    market.append(sale);
     const dealer = campaign.haggler();
     if (dealer) {
       const note = document.createElement("div");
@@ -100,7 +115,7 @@ export function scavengePanel(ui: Ui): PanelSpec {
     option(
       runSite === "search",
       "Search for new places",
-      `${SITES.search.blurb} Up to ${MAX_SEARCHERS} people; each has a ${Math.round(SEARCH_CHANCE * 100)}% chance a day of finding somewhere new.`,
+      `${SITES.search.blurb} Up to ${MAX_SEARCHERS} people; each has a ${Math.round(campaign.searchChance * 100)}% chance a day of finding somewhere new. Scouts prioritise food and scrap when known sites run low.`,
       () => (runSite = "search"),
     );
 
@@ -127,5 +142,5 @@ export function scavengePanel(ui: Ui): PanelSpec {
     ui.refresh();
   });
 
-  return { modal: "scavengeModal", open: "openScavenge", close: "closeScavenge", draw, summary };
+  return { select: id => { runSite = id; }, modal: "scavengeModal", open: "openScavenge", close: "closeScavenge", draw, summary };
 }

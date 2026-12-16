@@ -1,0 +1,65 @@
+.choosingCity .tl > .row, .choosingCity .tr > :not(.spin),
+.cityMode > :is(#globe, #globeLabels, #baseMarks, .bl, .br), .cityMode .spin { display: none !important; }
+#origin { line-height: 1.5; }
+#origin select { display: block; width: 100%; margin-top: 5px; padding: 6px; background: #132736; color: var(--ink); }
+#globeScreen #beginCity:disabled { opacity: .42; cursor: default; }
+#globeScreen.cityMode .tl { max-height: calc(100% - 24px); overflow-y: auto; touch-action: pan-y; }
+#cityMap { position: fixed; inset: 0 0 0 282px; isolation: isolate; }
+#streets, #cityMap::before { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -2; }
+#cityMap::before {
+  content: ""; z-index: -1;
+  background: linear-gradient(#04101ef5, transparent 28%, transparent 72%, #030d18f5),
+    radial-gradient(ellipse, transparent, #030b1699), linear-gradient(90deg, var(--void), transparent 10%);
+}
+#cityMap header { position: absolute; top: 24px; left: 4%; }
+#cityMap small { display: block; text-transform: uppercase; font: bold 10px var(--mono); letter-spacing: .15em; color: var(--coast); }
+#cityName { margin: 3px 0; font: 600 clamp(18px, 3vw, 36px) var(--display); }
+#cityPins { position: absolute; inset: 124px 3% 66px; display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); place-items: center; }
+#globeScreen .cityPin {
+  position: relative; width: min(92%, 158px); padding: 9px 6px; background: #061521ef;
+  line-height: 1.4; border: 1px solid #699aa7; box-shadow: 0 4px 12px #020a15aa;
+}
+#cityPins small { color: #8bcbdc; margin-bottom: 4px; }
+.cityPin::after {
+  content: ""; position: absolute; left: 50%; bottom: -15px; translate: -50%;
+  border: 2px solid currentColor; background: #102737; width: 7px; height: 7px; rotate: 45deg;
+}
+#globeScreen .cityPin.home { color: var(--amber); border-color: currentColor; background: #261f12f7; font-weight: bold; }
+#globeScreen .cityPin.founding { width: 200px; padding: 18px; font-size: 16px; }
+#globeScreen .cityPin.urgent { color: #ff9984; border-color: currentColor; }
+#globeScreen .cityPin.search { color: var(--coast); border-style: dashed; }
+#cityPins :is(.home,.urgent,.search) small { color: inherit; }
+#globeScreen .cityPin:hover, #globeScreen .cityPin:focus-visible { background: #193948; border-color: white; color: white; }
+#cityMap footer { position: absolute; bottom: 16px; left: 4%; right: 3%; display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12px; }
+#globeScreen .lockedGeo, .base button.lockedGeo {
+  color: #87909b; border: 1px solid #46515b; background: #111822; font: 11px var(--mono);
+  text-transform: uppercase; padding: 6px; cursor: help;
+}
+#baseGeo { margin-left: 6px; }
+@media (max-width: 910px), (max-height: 550px) {
+  #globeScreen.cityMode .tl { top: auto; bottom: 6px; left: 6px; right: 6px; width: auto; max-height: 24vh;
+    display: flex; flex-wrap: wrap; align-items: center; padding: 6px; }
+  #globeScreen.cityMode .tl > * { flex: 1 1 144px; }
+  #globeScreen.cityMode .tl :is(h1,h2) { display: none; }
+  #cityMap { inset: 0 0 28vh; overflow-y: auto; touch-action: pan-y; }
+  #cityMap header { top: 10px; }
+  #cityMap header small { display: none; }
+  #cityMap footer { bottom: 3px; font-size: 10px; }
+  #cityPins { inset: 100px 1% 42px; }
+  #globeScreen .cityPin { font-size: 10px; padding: 4px; letter-spacing: 0; }
+  #cityPins small { font-size: 9px; }
+  #globeScreen.cityMode .tr { padding: 5px; gap: 2px; top: 4px; }
+}
+@media (max-width: 640px), (max-height: 550px) {
+  #globeScreen.choosingCity .tl { top: 52px; max-height: calc(100% - 176px); touch-action: pan-y; }
+  #globeScreen.choosingCity .bl { display: none; }
+  #globeScreen.cityMode .tr { left: 6px; right: 6px; }
+  #cityMap header { z-index: 1; top: 76px; left: 8px; }
+  #cityName { font-size: 15px; }
+  #globeScreen .cityPin.founding { width: 115px; padding: 8px; font-size: 13px; }
+}
+@media (max-height: 550px) {
+  #cityPins { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; overflow: auto; touch-action: pan-y; }
+  #cityPins button.cityPin { width: 30%; }
+  .cityPin::after { display: none; }
+}

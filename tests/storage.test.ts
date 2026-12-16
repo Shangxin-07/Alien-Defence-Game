@@ -1,10 +1,12 @@
 import { expect, it } from "vitest";
+import { CITIES } from "../src/geoscape/cities";
 import { Campaign } from "../src/campaign/campaign";
 import { BACKUP_KEY, CampaignStorage, decodeSave, SAVE_KEY } from "../src/campaign/storage";
 
 function setup() {
   const files = new Map<string, string>();
   const store = { getItem: (key: string) => files.get(key) ?? null,
+    removeItem: (key: string) => { files.delete(key); },
     setItem: (key: string, value: string) => { files.set(key, value); } };
   return { files, store, saves: new CampaignStorage(() => store) };
 }
@@ -39,7 +41,8 @@ it("reports blocked storage and failed writes", () => {
 it("round-trips the last distinct checkpoint and recovers a corrupt primary", () => {
   const { files, saves, store } = setup();
   const c = saves.load();
-  c.found({ lat: 51.51, lon: -0.13 }, true);
+  c.homeCity = CITIES[0];
+  c.found(c.homeCity, true);
   saves.save(c);
   c.funds += 100;
   saves.save(c);
@@ -54,11 +57,25 @@ it("round-trips the last distinct checkpoint and recovers a corrupt primary", ()
   expect(files.get(BACKUP_KEY)).toBe(previous);
 });
 
-it("accepts version one saves from before staff and supplies", () => {
-  const data = new Campaign().save();
-  delete data.staff;
-  delete data.supplies;
-  expect(decodeSave(JSON.stringify(data)).staff).toEqual([]);
+it("retires the old war and backup without touching settings or later city saves", () => {
+  const { files, saves, store } = setup();
+  const old = JSON.stringify({ ...new Campaign().save(), version: 1 });
+  files.set("alien-defence.campaign.v1", old);
+  files.set("alien-defence.campaign.v1.backup", old);
+  files.set("alien-defence.autoSpin", "off");
+  const fresh = saves.load();
+  expect([...files.keys()]).toEqual(["alien-defence.autoSpin"]);
+  expect(decodeSave.bind(null, old)).toThrow();
+  expect(fresh.homeCity).toBeUndefined();
+  fresh.homeCity = CITIES[1];
+  expect(saves.save(fresh)).toBe(true);
+  expect(new CampaignStorage(() => store).load().homeCity).toEqual(CITIES[1]);
+});
+
+it("rejects a campaign with the city restriction stripped out", () => {
+  const c = new Campaign();
+  c.found(CITIES[0], true);
+  expect(() => decodeSave(JSON.stringify(c.save()))).toThrow(/home city/);
 });
 
 it("resumes campaign dice at the saved position", () => {

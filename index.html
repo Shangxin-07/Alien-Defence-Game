@@ -13,11 +13,26 @@
       <div id="globeLabels" class="labels" aria-hidden="true"></div>
       <div id="baseMarks" class="labels"></div>
 
+      <section id="cityMap" aria-label="City operations" hidden>
+        <canvas id="streets" width="1600" height="1100" aria-hidden="true"></canvas>
+        <header><small>Local resistance &nbsp; / &nbsp; 01</small><h1 id="cityName"></h1></header>
+        <div id="cityPins"></div>
+        <footer><span id="cityStatus"></span><button type="button" class="lockedGeo" aria-disabled="true">Geoscape</button></footer>
+      </section>
       <section class="hud tl" aria-label="Command">
-        <h1>Geoscape</h1>
-        <h2>Global defence network</h2>
+        <h1 id="commandTitle">Geoscape</h1>
+        <h2 id="commandScope">Global defence network</h2>
+        <div id="origin" hidden>
+          <label>Home city <select id="originCity"><option value="">Select a city</option></select></label>
+          <p>Pick a city on the globe or from the list.</p>
+          <label>Survival <select id="survival"></select></label>
+          <p id="survivalHint"></p>
+          <p>No monthly grant. Scavenge for supplies and rescue civilians to find recruits.</p>
+          <button type="button" class="go" id="beginCity" disabled>Start prologue</button>
+        </div>
         <div class="row"><span>Funds</span><span id="globeFunds">—</span></div>
-        <div class="row"><span>Council grant</span><span id="globeGrant">—</span></div>
+        <div class="row"><span>Local trust</span><span id="localTrust">0</span></div>
+        <div class="spoils" id="localAid" hidden></div>
         <div id="spoils" class="spoils" hidden></div>
         <div class="row" id="suppliesRow" hidden><span>Supplies</span><span id="globeSupplies">—</span></div>
         <button id="openScavenge" class="staffbtn" type="button" hidden>
@@ -82,8 +97,6 @@
         </div>
       </section>
 
-      <div class="banner" id="banner" hidden></div>
-
       <div class="modal" id="scavengeModal" hidden>
         <div class="card staffcard" role="dialog" aria-modal="true" aria-labelledby="scavengeTitle">
           <div class="cardhead">
@@ -116,11 +129,7 @@
           <ul id="candidateList" class="people"></ul>
           <h2>Promises</h2>
           <ul id="pledgeList" class="people"></ul>
-          <h2>Send someone out</h2>
-          <div class="seg" id="recruitDays"></div>
-          <ul id="recruiterList" class="people"></ul>
-          <div class="sendrow"><span id="recruitOdds" class="dim"></span><button id="sendRecruit" class="go" type="button">Send them</button></div>
-          <p class="dim note">Recruiters walk the streets and talk. Most people want something for joining, and the better they are, the more they ask. Keep the promise and they grow loyal. Break it, or let their family go hungry, and loyalty drops; under 30 they walk out, and the bitterest take food with them. Drifters ask for nothing and bring little. People who wait too long for an answer move on.</p>
+          <p class="dim note" id="recruitNote"></p>
         </div>
       </div>
 
@@ -228,7 +237,8 @@
         <section class="hud head" id="head">
           <div class="title">
             <h1 id="baseName">Base</h1>
-            <button class="nav" id="nav" type="button">Geoscape</button>
+            <div><button class="nav" id="nav" type="button">Geoscape</button>
+              <button class="lockedGeo" id="baseGeo" type="button" aria-disabled="true" hidden>Geoscape</button></div>
           </div>
           <div class="row"><span>Site</span><span id="site">—</span></div>
           <div class="row" id="coverRow"><span>Cover</span><span id="cover">—</span></div>

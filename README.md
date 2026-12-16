@@ -4,24 +4,41 @@ A brutal, turn-based alien defence game in the spirit of *UFO: Enemy Unknown* (1
 Humanity is badly outmatched. The game splits between the **Geoscape** (a world view for
 tracking contacts, building bases and managing the war) and **tactical combat** on the ground.
 
+See [Campaign progression and country liberation](docs/design/campaign-progression.md) for the
+planned expansion from one city to a global resistance network.
+
 ## Status
 
 The geoscape, base building and the first tactical battle run as one game on one page, with one
 campaign clock and one budget.
 
-**A new campaign opens with the prologue**, a turn-based tactical battle. It's night in one of the
-world's megacities. Something came down in the junction, and four people who were in the wrong
+**A new campaign opens on the Geoscape.** Pick a marked city or use the Home city list,
+then select **Start prologue**. The opening battle takes place there at night. Something came down in the junction, and four people who were in the wrong
 place (a police officer, an army reservist, a security guard and a paramedic) are hiding in a
 building while a single alien hunts them. Turn the tables: kill it, or knock it out with the
 police officer's stun baton and take it alive, and take its tech. A live capture brings home the
 alien, its plasma pistol and the implant it tracked you with; a kill brings a corpse and the
-pistol; running or dying brings nothing. Then you choose a city for your first base, starting with
-the one you just escaped. The geoscape panel shows what you recovered, and you can replay the
-prologue from there.
+pistol; running or dying brings nothing.
 
+**City command** opens after you play or skip the prologue. Establish one free hidden base in
+your chosen city. Use the street schematic to open the base, send scavengers, scout or answer
+a sighting. The command panel lists all sites and calls and lets you replay the prologue.
+The grey Geoscape button explains the city limit. This build has no regional unlock yet.
+The city update clears version one browser campaigns and their backups on startup.
+Version one files cannot be imported.
+
+- **Survival** defaults to Hard. Four people have four days of food before any rescue gifts.
+  Supported and Desperate change the opening stores and daily scouting chance. No monthly
+  grant arrives in the city. Scavenge for supplies and sell scrap for half its building value
+  in the black market. Scouts prioritise essential supplies as known stocks run low.
+- **Rescue civilians to recruit.** A survivor may share three food, contribute $15,000 or
+  volunteer. At least one person offers to join within every five rescues. Review offers in
+  Recruitment before committing another daily ration. Replaying the prologue gives no extra aid.
+  Each rescue, completed clearance and sighting answered in battle earns one local trust point
+  apiece. At 20 trust there is a 35% chance each week of an applicant with a request.
 - **The survivors become your first staff.** Whoever walked out (wounds and all) moves into
-  your first base. If nobody did, the council sends a liaison, so there is always someone. In
-  **Staff & research** on the geoscape, put each person on research, construction or rest. Anyone
+  your first base. If nobody did, a local volunteer steps in. In
+  **Staff & research** in city command, put each person on research, construction or rest. Anyone
   can do any job: fewer people makes everything slower, never impossible. Research works on one
   project at a time, at about a point a day per person (each has a random aptitude of 80–120%), and
   labs at their base add half again. Builders bring their base's construction forward a quarter of a
@@ -55,10 +72,6 @@ prologue from there.
   parks and parks, with rooms, doors, windows, cars, street lights (some out) and a crash site.
   The geoscape biome under the city dresses it: snow, sand, palms, pines or plane trees.
 
-- **Found bases from the globe.** Click a spot to survey it. Anywhere within 120 km of a city
-  is a covert base under that city; other dry land is a remote base. The first base has to be
-  in a city and is paid for; later ones cost $900k (city) or $600k (remote), must sit at least
-  400 km from another base, and command runs at most eight.
 - **The clock starts with your first base.** Construction in every base moves on at each day
   boundary, at whatever time speed the geoscape runs. When something finishes, fast time drops
   back to a crawl so you notice. Time stands still while you're in a base, and its `+1 day` and
@@ -105,7 +118,7 @@ surface plus three underground.
 
 ## Saving and recovery
 
-Open **Saves** in the prologue briefing or on the geoscape. **Save now** records the
+Open **Saves** in the prologue briefing or on the Geoscape or in city command. **Save now** records the
 current campaign in this browser. **Restore backup** offers the previous distinct
 checkpoint. Check the date, time and staff count before confirming. A checkpoint
 records the campaign, so an interrupted battle restarts at the encounter.

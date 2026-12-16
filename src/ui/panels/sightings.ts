@@ -131,5 +131,5 @@ export function sightingsPanel(ui: Ui): PanelSpec {
     ui.refresh();
   });
 
-  return { modal: "sightingModal", open: "openSightings", close: "closeSightings", draw, summary };
+  return { select: id => { if (typeof id === "number") callPick = id; }, modal: "sightingModal", open: "openSightings", close: "closeSightings", draw, summary };
 }

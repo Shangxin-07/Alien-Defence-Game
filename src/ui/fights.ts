@@ -8,7 +8,7 @@ import type { City } from "../geoscape/cities";
 import { daylightAt, solarTime } from "../geoscape/geo";
 import { adaptReads, adaptSquad } from "../tactical/adapt";
 import { readSquad } from "../tactical/aliens";
-import { lightRead, prologueCity, roleArmour, rollForce, startAmbush, startPrologue } from "../tactical/prologue";
+import { lightRead, roleArmour, rollForce, startAmbush, startPrologue } from "../tactical/prologue";
 import type { Profile } from "../tactical/attributes";
 import type { Stats } from "../tactical/rules";
 import { $, escape } from "./dom";
@@ -98,10 +98,12 @@ export function ambushDialog(host: FightHost): { check(): void } {
     const light = daylightAt(city, campaign.time);
     const fight = startAmbush(city, seed, team, SITES[run.site].name, sighting, knowledge, campaign.learned[race], light, solarTime(city.lon, campaign.time));
     openCombat({
+      cityMode: !!campaign.homeCity,
       prologue: fight,
       knowledge,
       finish: (r) => {
         campaign.resolveAmbush({
+          rescued: r.rescued,
           outcome: r.outcome,
           recovered: r.recovered,
           race,
@@ -128,14 +130,14 @@ export function ambushDialog(host: FightHost): { check(): void } {
 export function playPrologue(host: FightHost): void {
   const { campaign } = host;
   const seed = Math.floor(campaign.rand() * 2 ** 31);
-  const city = prologueCity(seed);
+  const city = campaign.homeCity;
+  if (!city) throw new Error("Choose a city before the prologue");
   host.leaveGlobe();
   const back = () => {
     host.persist();
     closeCombat();
     host.returnToGlobe();
-    // Suggest the city they just escaped from for the first base.
-    if (!campaign.bases.length) host.suggestSite(city);
+    host.news();
     host.refresh();
   };
   let prologue = startPrologue(city, seed);
@@ -153,12 +155,13 @@ export function playPrologue(host: FightHost): void {
     );
   openCombat({
     prologue,
+    cityMode: !!campaign.homeCity,
     changeDistrict(district) {
       prologue = startPrologue(city, seed, district);
       openCombat({ ...this, prologue });
     },
     finish: (r) => {
-      campaign.recordPrologue({ city: city.name, outcome: r.outcome, recovered: r.recovered, survivors: r.survivors, turns: r.turns });
+      campaign.recordPrologue({ city: city.name, rescued: r.rescued, outcome: r.outcome, recovered: r.recovered, survivors: r.survivors, turns: r.turns });
       enlist(r.people, r.fallen);
       if (r.recovered.length) host.toast(`Recovered: ${r.recovered.join(", ")}`);
       back();

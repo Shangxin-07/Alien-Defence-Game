@@ -1,21 +1,15 @@
 import { attributeLine, skillLine } from "../../tactical/attributes";
 import { describeKit } from "../../campaign/armoury";
 import { WANT_TEXT } from "../../campaign/recruit";
-import { MAX_RECRUITERS, MAX_RUN_DAYS, cleanChance } from "../../campaign/scavenge";
-import { $, dayOptions, segmented, sendState, summaryButton } from "../dom";
+import { WALK_IN_TRUST } from "../../campaign/campaign";
+import { $, summaryButton } from "../dom";
 import type { PanelSpec, Ui } from "../panel";
-import { fillTeam } from "../people";
 
-/** Recruitment: people who want to join, promises made to them, and sending recruiters out. */
 export function recruitPanel(ui: Ui): PanelSpec {
-  let recruitDays = 2;
-  const recruiters = new Set<number>();
-
   function summary() {
     const { campaign } = ui;
-    const recruiting = campaign.runs.some((r) => r.recruit);
     const text =
-      [campaign.candidates.length ? `${campaign.candidates.length} want to join` : "", campaign.pledges.length ? `${campaign.pledges.length} promises` : "", recruiting ? "recruiting" : ""]
+      [campaign.candidates.length ? `${campaign.candidates.length} want to join` : "", campaign.pledges.length ? `${campaign.pledges.length} promises` : ""]
         .filter(Boolean)
         .join(" · ") || "Nobody waiting";
     summaryButton("openRecruit", "recruitSummary", !!campaign.bases.length, text);
@@ -37,7 +31,7 @@ export function recruitPanel(ui: Ui): PanelSpec {
         const skills = skillLine(c.skills);
         li.querySelector(".attrs")!.textContent = `${attributeLine(c.attributes)}${skills ? ` · ${skills}` : ""}`;
       }
-      li.querySelector(".want")!.textContent = `Wants ${WANT_TEXT[c.wants](c.amount)}`;
+      li.querySelector(".want")!.textContent = c.rescued ? "Rescued civilian · Volunteers freely · Needs one ration a day" : `Wants ${WANT_TEXT[c.wants](c.amount)}`;
       const reason = campaign.checkCandidate(c.id);
       const yes = li.querySelector(".yes") as HTMLButtonElement;
       yes.disabled = !!reason;
@@ -55,7 +49,7 @@ export function recruitPanel(ui: Ui): PanelSpec {
       });
       list.appendChild(li);
     }
-    if (!campaign.candidates.length) list.innerHTML = `<li class="dim">Nobody yet. Send someone out to talk to people.</li>`;
+    if (!campaign.candidates.length) list.innerHTML = `<li class="dim">No offers yet. Answer sightings and rescue civilians in battle to find volunteers.</li>`;
 
     const pledges = $("pledgeList");
     pledges.replaceChildren();
@@ -72,22 +66,8 @@ export function recruitPanel(ui: Ui): PanelSpec {
     }
     if (!campaign.pledges.length) pledges.innerHTML = `<li class="dim">No promises to keep.</li>`;
 
-    segmented($("recruitDays"), dayOptions(MAX_RUN_DAYS), recruitDays, (d) => {
-      recruitDays = d;
-      draw();
-    });
-    fillTeam($("recruiterList"), campaign, { team: recruiters, duty: "recruit", max: MAX_RECRUITERS, showKit: false, changed: draw });
-    const reason = campaign.checkRun("streets", [...recruiters], recruitDays);
-    sendState("sendRecruit", "recruitOdds", "Send them", reason, `${Math.round(cleanChance("streets", recruiters.size, recruitDays, campaign.watch([...recruiters])) * 100)}% chance of getting back without trouble`, campaign.dutyWarnings("streets", [...recruiters]));
+    $("recruitNote").textContent = `Rescued civilians may volunteer. Each new recruit needs food every day. At ${WALK_IN_TRUST} local trust, people may also approach you with requests. You have ${campaign.trust} trust.`;
   }
-
-  $("sendRecruit").addEventListener("click", () => {
-    const run = ui.campaign.startRecruiting([...recruiters], recruitDays);
-    recruiters.clear();
-    ui.persist();
-    ui.toast(`${run.team.length === 1 ? "A recruiter heads" : "Two recruiters head"} out into the streets`);
-    ui.refresh();
-  });
 
   return { modal: "recruitModal", open: "openRecruit", close: "closeRecruit", draw, summary };
 }
