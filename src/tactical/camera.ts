@@ -16,6 +16,7 @@ export class TacticalCamera {
   readonly focus = new Vector3();
   readonly targetFocus = new Vector3();
   onClick: (e: PointerEvent) => void = () => {};
+  onTurn: (e: PointerEvent) => void = () => {};
   /** Keeps the focus on the map. */
   bounds = 20;
   /** Panning from held keys: forward and right, each −1, 0 or 1. */
@@ -145,7 +146,10 @@ export class TacticalCamera {
     if (this.pointers.size < 2) this.pinch = null;
     if (this.pointers.size === 0) {
       this.el.classList.remove("dragging");
-      if (this.dragMoved < 6 && e.type === "pointerup" && e.button === 0) this.onClick(e);
+      if (this.dragMoved < 6 && e.type === "pointerup") {
+        if (e.button === 0) this.onClick(e);
+        else if (e.button === 2) this.onTurn(e);
+      }
     }
   };
 

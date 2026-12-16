@@ -107,11 +107,14 @@ export function strike(map: TacMap, i: number, damage: number, breach: number): 
   const m = materialAt(map, i);
   if (!m) return null;
   if (breach < m.tough || damage <= 0) return { amount: 0, broke: null, was: m };
-  map.wear[i] += damage;
-  if (map.wear[i] < m.hp) return { amount: damage, broke: null, was: m };
-  map.wear[i] = 0;
-  map.thing[i] = m.becomes.thing;
-  map.look[i] = m.becomes.thing === "cover" ? (m.becomes.look ?? null) : null;
-  if (m.becomes.rubble && map.ground[i] !== "air" && map.ground[i] !== "earth") map.ground[i] = "rubble";
-  return { amount: damage, broke: m, was: m };
+  const wear = map.wear[i] + damage;
+  const broke = wear >= m.hp;
+  for (const tile of map.vehicle(i) ?? [i]) {
+    map.wear[tile] = broke ? 0 : wear;
+    if (!broke) continue;
+    map.thing[tile] = m.becomes.thing;
+    map.look[tile] = m.becomes.thing === "cover" ? (m.becomes.look ?? null) : null;
+    if (m.becomes.rubble && map.ground[tile] !== "air" && map.ground[tile] !== "earth") map.ground[tile] = "rubble";
+  }
+  return { amount: damage, broke: broke ? m : null, was: m };
 }

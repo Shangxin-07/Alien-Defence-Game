@@ -434,11 +434,11 @@ export class Battle {
    * Whether a unit can see a tile, on its own level or another one. Revealed targets (muzzle flash)
    * can be seen in the dark. Floors block sight; open air over the street and stairwells don't.
    */
-  canSee(u: Unit, p: Point, revealed = false): boolean {
+  canSee(u: Unit, p: Point, revealed = false, map = this.map): boolean {
     const d = dist(u, p);
     if (d < 1.5) return true;
     if (d > SIGHT_DAY) return false;
-    const lit = revealed || u.side === "alien" || this.map.lit[this.map.idx(p.x, p.y, lvl(p))] === 1;
+    const lit = revealed || u.side === "alien" || map.lit[map.idx(p.x, p.y, lvl(p))] === 1;
     if (!lit && d > this.sight) return false;
     // Which way it faces only matters across the map, not straight up or down a stairwell.
     const across = Math.hypot(p.x - u.x, p.y - u.y);
@@ -449,7 +449,7 @@ export class Battle {
       const fov = u.side === "alien" ? ALIEN_FOV : HUMAN_FOV;
       if (cos < Math.cos((fov * Math.PI) / 180) - 1e-9) return false;
     }
-    return this.map.clearLine(u, p);
+    return map.clearLine(u, p);
   }
 
   /** Whether the other side can see this unit right now. */
@@ -515,8 +515,8 @@ export class Battle {
   // ---------- Your actions ----------
 
   /** Everywhere a unit can walk this turn, and the routes there. */
-  reach(u: Unit): ReturnType<TacMap["reach"]> {
-    const budget = u.tu - (u.kneeling ? STAND_TU : 0);
+  reach(u: Unit, reserved = 0): ReturnType<TacMap["reach"]> {
+    const budget = u.tu - Math.max(0, reserved) - (u.kneeling ? STAND_TU : 0);
     return this.map.reach(u, Math.max(0, budget), this.occupied(u));
   }
 
@@ -525,25 +525,32 @@ export class Battle {
   }
 
   /** Walks a unit along its cheapest route. Stops early if it spots the alien or is shot. */
-  move(id: number, target: Point): BattleEvent[] {
+  move(id: number, target: Point, reserved = 0): BattleEvent[] {
     this.events = [];
     const u = this.unit(id);
     if (!this.mayAct(u)) return this.flush();
-    const { cost, prev } = this.reach(u);
+    const { cost, prev } = this.reach(u, reserved);
     if (!Number.isFinite(cost[this.map.idx(target.x, target.y, lvl(target))])) return this.flush();
     if (u.kneeling) this.setKneel(u, false);
     this.walk(u, this.map.route(prev, target));
     return this.flush();
   }
 
+  previewTurn(u: Unit, target: Point, reserved = 0) {
+    const facing = u.x === target.x && u.y === target.y ? u.facing : facingTo(u, target);
+    const cost = turnSteps(u.facing, facing) * TURN_TU;
+    const reason = !cost ? "Already facing that way" : cost > u.tu ? "Not enough TU to turn"
+      : cost + reserved > u.tu ? "Turn would use saved TU" : null;
+    return { facing, cost, reason };
+  }
+
   /** Turns to face a tile, 1 TU per 45°. */
-  face(id: number, target: Point): BattleEvent[] {
+  face(id: number, target: Point, reserved = 0): BattleEvent[] {
     this.events = [];
     const u = this.unit(id);
     if (!this.mayAct(u)) return this.flush();
-    const f = facingTo(u, target);
-    const cost = turnSteps(u.facing, f) * TURN_TU;
-    if (!cost || cost > u.tu) return this.flush();
+    const { facing: f, cost, reason } = this.previewTurn(u, target, reserved);
+    if (reason) return this.flush();
     u.tu -= cost;
     u.facing = f;
     this.events.push({ kind: "face", unit: u.id, facing: f });
@@ -578,7 +585,7 @@ export class Battle {
     let through = 1;
     let cover = false;
     const target_ = this.unitAt(target);
-    for (const p of this.map.line(u, target).slice(1, -1)) {
+    for (const p of this.coverLine(u, target).slice(1, -1)) {
       const k = this.interceptChance(u, p, target_);
       if (k) cover = true;
       through *= 1 - k;
@@ -843,6 +850,18 @@ export class Battle {
     }
   }
 
+  /** A vehicle counts as one obstacle, even when the line crosses multiple panels. */
+  private coverLine(from: Point, to: Point) {
+    const path = this.map.line(from, to);
+    if (!this.map.vehicles.size) return path;
+    const vehicle = (p: LinePoint) => !p.slab && this.map.inside(p.x, p.y, p.z)
+      ? this.map.vehicle(this.map.idx(p.x,p.y,p.z)) : undefined;
+    return path.filter((p, i) => {
+      const body = vehicle(p);
+      return !body || i === path.length - 1 || body !== vehicle(path[i + 1]);
+    });
+  }
+
   /**
    * Chance a piece of cover on the line soaks up a shot. Cover right in front of the shooter is shot
    * over, and from a floor above, low cover hides much less of whoever is behind it.
@@ -856,8 +875,13 @@ export class Battle {
     return hugging ? 0.4 * above : 0.25;
   }
 
-  /** Time a shot takes: a quick draw shaves a quarter off a snap shot. */
-  private shotTu(u: Unit, mode: FireMode): number {
+  /** Minimum reaction budget before any turning cost. */
+  reactionBudget(u: Unit): number | null {
+    return canFire(u) && u.weapon?.modes.snap ? this.shotTu(u, "snap") : null;
+  }
+
+  /** Time a shot takes, including any quick draw discount. */
+  shotTu(u: Unit, mode: FireMode): number {
     const t = tuCost(u.stats.tu, u.weapon!.modes[mode]!.tuPct);
     return mode === "snap" && hasPerk(u.profile, "quickDraw") ? Math.round(t * 0.75) : t;
   }
@@ -902,7 +926,7 @@ export class Battle {
         y: Math.round(u.y + ((end.y - u.y) / d) * SHOT_REACH),
         z: lvl(u) + ((lvl(end) - lvl(u)) / d) * SHOT_REACH,
       };
-      const path = this.map.line(u, onTarget ? target : far);
+      const path = this.coverLine(u, onTarget ? target : far);
       let impact: LinePoint = path[path.length - 1];
       let hit: Unit | null = null;
       // Whether it ended on whatever stands at the impact tile, rather than flying out of reach.

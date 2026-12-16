@@ -100,6 +100,12 @@ export class TacMap {
   readonly building: Int16Array;
   /** Damage the thing on each tile has taken, against its hit points in terrain.ts. */
   readonly wear: Int16Array;
+  /** Fixed parking footprints, indexed by every occupied tile. Damage lives in the tile arrays. */
+  readonly vehicles = new Map<number, readonly number[]>();
+
+  vehicle(i: number) {
+    return this.look[i] === "car" || this.look[i] === "wreck" ? this.vehicles.get(i) : undefined;
+  }
   /** Tiles on one level. */
   readonly plane: number;
 
@@ -140,6 +146,7 @@ export class TacMap {
     m.lit.set(this.lit);
     m.building.set(this.building);
     m.wear.set(this.wear);
+    this.vehicles.forEach((tiles, i) => m.vehicles.set(i, tiles));
     return m;
   }
 

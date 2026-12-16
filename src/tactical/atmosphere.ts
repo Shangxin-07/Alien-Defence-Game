@@ -37,8 +37,10 @@ export class Atmosphere {
       const i = map.idx(x, y);
       if (map.building[i] !== -1 || map.ground[i] === "floor") continue;
       const wx = x - map.w / 2, wz = y - map.h / 2;
-      if (map.look[i] === "wreck") {
-        for (let j = 0; j < 9; j++) this.plumes.push({ x: wx + .5, z: wz + .5, phase: j / 9 });
+      const car = map.vehicle(i);
+      if (map.look[i] === "wreck" && (!car || car[0] === i)) {
+        const end = map.at(car?.[car.length - 1] ?? i);
+        for (let j = 0; j < 9; j++) this.plumes.push({ x: wx + .5 + (end.x-x)/2, z: wz + .5 + (end.y-y)/2, phase: j / 9 });
       }
       if (this.still || rand() > (this.rain ? .63 : kind === "snow" ? .35 : .13)) continue;
       this.particles.push({ x: wx + .18 + rand() * .64, z: wz + .1 + rand() * .8, phase: rand(), speed: .8 + rand() * .4 });

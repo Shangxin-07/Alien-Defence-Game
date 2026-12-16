@@ -287,6 +287,15 @@
           <input id="routeDelay" type="range" min="1" max="7" step="1" />
           <span id="routeDelayValue">2 s</span>
         </label>
+        <div class="field-options">
+          <button id="combatSound" type="button" aria-label="Combat sound" aria-pressed="true">Sound</button>
+          <button id="intel" type="button" title="Movement budget, cover and sight (I)" aria-pressed="true">Intel</button>
+          <button id="combatGrid" type="button" title="Tile grid (G)" aria-pressed="false">Grid</button>
+        </div>
+        <div id="intelKey">
+          <div><span>Half TU+</span><span>Under half</span><span>Low</span></div>
+          <div><span id="reserveTu"></span><span>◇ Last seen</span></div>
+        </div>
         <div id="autoBox" class="autobox">
           <div class="autorow">
             <select id="doctrine" aria-label="Autoplay doctrine" title="How autoplay fights">
@@ -354,13 +363,19 @@
             <div id="unitStats" class="stats dim">—</div>
           </div>
         </div>
+        <div class="reserve-row">
+          <label for="reserveMode">Save TU for</label>
+          <select id="reserveMode" title="Protect this action while moving and turning"></select>
+          <label title="Keep up to four extra TU for turning after a move"><input id="reserveTurn" type="checkbox"> +4 to turn</label>
+          <span id="reserveStatus"></span>
+        </div>
         <div class="actions" id="actions">
           <button type="button" data-mode="snap" title="Snap shot (1)">Snap</button>
           <button type="button" data-mode="aimed" title="Aimed shot (2)">Aimed</button>
           <button type="button" data-mode="auto" title="Auto fire, three rounds (3)">Auto</button>
           <button type="button" data-mode="stun" title="Stun baton: hit an adjacent alien (B)">Stun</button>
           <button type="button" data-mode="heal" title="Medikit: yourself or someone next to you (H)">Medikit</button>
-          <button type="button" data-mode="face" title="Turn to face a tile, 1 TU per 45° (F)">Turn</button>
+          <button type="button" data-mode="face" title="Face a tile (F or right-click). Right-drag rotates the camera.">Turn</button>
           <button type="button" id="kneel" title="Kneel or stand (K)">Kneel</button>
           <button type="button" id="reload" title="Reload (R)">Reload</button>
         </div>

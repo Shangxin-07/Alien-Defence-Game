@@ -1,3 +1,6 @@
+import { arrivalIntel, budgetColor } from "./intel";
+import { bearing, Soundscape } from "./sound";
+import { weather } from "./atmosphere";
 import { furnitureAt } from "./models";
 import type { Gender } from "./gender";
 import { Deeds, emptyDeeds, fightLine } from "./deeds";
@@ -13,7 +16,7 @@ import { mulberry32 } from "./random";
 import { alienPortrait, assignFaces } from "./portraits";
 import { RACES } from "./aliens";
 import { OUTCOME_TEXT, Prologue, SPOILS, battleSpoils, briefing, lightRead, unitLook, unitShape } from "./prologue";
-import { FireMode, KNEEL_TU, LIFT_TU, STAIRS_TU, STAND_TU, Stats, tuCost } from "./rules";
+import { FireMode, KNEEL_TU, TURN_TU, LIFT_TU, STAIRS_TU, STAND_TU, Stats, tuCost } from "./rules";
 import { TOUGH_NAMES, hpLeft, materialAt } from "./terrain";
 import { LEVEL_Y, TacticalView } from "./view";
 import { $, escape, toast as showToast, token } from "../ui/dom";
@@ -57,12 +60,60 @@ const root = $("combatScreen");
 const canvas = $("battlefield") as HTMLCanvasElement;
 $("contactCard").addEventListener("click", () => nextContact());
 const renderer = new WebGLRenderer({ canvas, antialias: true });
+renderer.shadowMap.enabled = true;
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setClearColor(new Color(token("--void")));
 const scene = new Scene();
 const camera = new PerspectiveCamera(40, 1, 0.1, 300);
 const view = new TacticalView(scene);
 const cam = new TacticalCamera(camera, canvas);
+
+function preference(id: string, fallback: boolean, change: (on: boolean) => void) {
+  const button = $(id);
+  const key = "alien-defence." + id;
+  let on = fallback;
+  try { on = (localStorage.getItem(key) ?? String(on)) === "true"; } catch { /* private browsing */ }
+  const paint = () => button.setAttribute("aria-pressed", String(on));
+  paint();
+  button.addEventListener("click", () => {
+    on = !on;
+    paint();
+    try { localStorage.setItem(key, String(on)); } catch { /* session only */ }
+    change(on);
+  });
+  return () => on;
+}
+
+let sound: Soundscape | undefined;
+function stopSound() {
+  sound?.close();
+  sound = undefined;
+}
+function startSound() {
+  if (!host || !soundOn() || sound || typeof AudioContext === "undefined") return;
+  const p = host.prologue;
+  try {
+    sound = new Soundscape(weather(p.biome, p.seed));
+    sound.pause(document.hidden);
+  } catch { stopSound(); }
+}
+const gridOn = preference("combatGrid", false, on => view.showGrid(on));
+const intelOn = preference("intel", true, on => {
+  $("intelKey").hidden = !on || busy();
+  if (!busy()) { refreshReach(); preview(); }
+});
+$("intelKey").hidden = !intelOn();
+const soundOn = preference("combatSound", true, on => on ? startSound() : stopSound());
+document.addEventListener("visibilitychange", () => sound?.pause(document.hidden));
+function beginCombat() {
+  startSound();
+  refreshHud();
+  banner("Turn 1");
+}
+function pan(p: Point, hidden = false) {
+  const w = view.world(p);
+  return bearing(w.x - cam.focus.x, w.z - cam.focus.z, cam.yaw, hidden);
+}
 
 // ---------- State ----------
 let host: CombatHost | null = null;
@@ -131,16 +182,18 @@ function showLevel(z: number) {
 function refreshLevels() {
   if (!battle) return;
   const z = view.level;
-  $("lvName").textContent = levelName(z);
   ($("lvDown") as HTMLButtonElement).disabled = z <= battle.map.bottom;
   ($("lvUp") as HTMLButtonElement).disabled = z >= battle.map.top;
   const seen = battle.aliens.filter((a) => conscious(a) && battle!.isSeen(a));
+  $("lvName").textContent = levelName(z) + (seen.some(a => lvl(a) !== z) ?
+    " · " + [...new Set(seen.filter(a => lvl(a) !== z).map(a => (lvl(a) > z ? "↑" : "↓") + Math.abs(lvl(a)-z)))].join(" ") : "");
   $("lvUp").classList.toggle("alert", seen.some((a) => lvl(a) > z));
   $("lvDown").classList.toggle("alert", seen.some((a) => lvl(a) < z));
 }
 
 // ---------- Selecting and previewing ----------
 function select(u: Unit | null) {
+  view.showPath([], true);
   selected = u && conscious(u) ? u : null;
   mode = "move";
   refreshReach();
@@ -150,14 +203,61 @@ function select(u: Unit | null) {
   refreshHud();
 }
 
+const reserveMode = $("reserveMode") as HTMLSelectElement;
+const reserveTurn = $("reserveTurn") as HTMLInputElement;
+const savedActions = new Map<number, { mode: FireMode; turn: boolean }>();
+const actionNames = { snap: "Snap", aimed: "Aimed", auto: "Auto" };
+let unrestricted: ReturnType<Battle["reach"]> | null = null;
+
+function savedTU(u: Unit, walking = true) {
+  const plan = savedActions.get(u.id);
+  if (!battle || !plan || !u.weapon?.modes[plan.mode]) return 0;
+  return battle.shotTu(u, plan.mode) + (walking && plan.turn ? 4 * TURN_TU : 0);
+}
+
+function updateReserve(u: Unit | null, b: Battle) {
+  const plan = u && savedActions.get(u.id);
+  reserveMode.replaceChildren(new Option("Off", ""));
+  if (u) for (const m of Object.keys(actionNames) as FireMode[]) {
+    if (u.weapon?.modes[m]) reserveMode.add(new Option(actionNames[m] + " · " + b.shotTu(u, m), m));
+  }
+  reserveMode.value = plan?.mode ?? "";
+  reserveMode.disabled = busy() || reserveMode.options.length === 1;
+  reserveTurn.checked = !!plan?.turn;
+  reserveTurn.disabled = !plan || busy();
+  const held = u ? savedTU(u) : 0;
+  $("reserveStatus").textContent = !u ? "" : !held ? "Right-click to turn" :
+    held > u.tu ? (held - u.tu) + " TU short" : held + " saved · " + (u.tu - held) + " free";
+  $("barTu").parentElement!.style.setProperty("--saved", u ? Math.min(held, u.tu) / u.stats.tu * 100 + "%" : "0%");
+}
+
+function changeReserve() {
+  if (!selected || busy()) return;
+  const choice = reserveMode.value as FireMode | "";
+  if (choice) savedActions.set(selected.id, { mode: choice, turn: reserveTurn.checked });
+  else savedActions.delete(selected.id);
+  refreshReach();
+  refreshHud();
+  preview();
+}
+reserveMode.addEventListener("change", changeReserve);
+reserveTurn.addEventListener("change", changeReserve);
+
 function refreshReach() {
-  reach = selected && battle ? battle.reach(selected) : null;
-  if (!reach || mode !== "move") return view.showReach([]);
+  unrestricted = selected && battle ? battle.reach(selected) : null;
+  reach = selected && battle && savedTU(selected) ? battle.reach(selected, savedTU(selected)) : unrestricted;
+  $("intelKey").hidden = !intelOn() || !reach || mode !== "move";
+  if (!reach || mode !== "move" || !selected || !battle) return view.showReach([]);
   const tiles: number[] = [];
   reach.cost.forEach((c, i) => {
     if (c > 0 && Number.isFinite(c)) tiles.push(i);
   });
-  view.showReach(tiles);
+  const u = selected;
+  const budget = u.tu - (u.kneeling ? STAND_TU : 0);
+  const reserve = battle.reactionBudget(u);
+  const cost = reach.cost;
+  view.showReach(tiles, intelOn() ? i => budgetColor(budget - cost[i], u.stats.tu, reserve) : undefined);
+  $("reserveTu").textContent = reserve === null ? "Reflex unavailable" : "Reflex ≥ " + reserve + " TU + turn";
 }
 
 function nextUnit() {
@@ -183,6 +283,7 @@ function setMode(m: Mode) {
 function preview() {
   view.showPath([], true);
   if (!battle || !selected || busy()) return hint(defaultHint());
+  view.showFacing(selected.facing);
   if (!hover) return hint(defaultHint());
   const tap = lastPointer === "mouse" ? "Click" : "Tap again";
   if (mode === "move") {
@@ -193,18 +294,39 @@ function preview() {
     if (!reach) return hint(defaultHint());
     const i = battle.map.idx(hover.x, hover.y, lvl(hover));
     const c = reach.cost[i];
+    const last = intelOn() && battle.aliens.some(a => {
+      const p = battle!.lastSeen.get(a.id);
+      return conscious(a) && !battle!.isSeen(a) && p && samePoint(p, hover!);
+    }) ? "<b>Last sighting</b> · " : "";
     const solid = structure(i);
-    if (!Number.isFinite(c)) return hint(solid ? `${solid} <span class="dim">· pick a fire mode to shoot at it.</span>` : `<span class="bad">Can't get there this turn.</span>`);
+    if (!Number.isFinite(c) && Number.isFinite(unrestricted?.cost[i])) {
+      return hint(`<b>Saving ${savedTU(selected)} TU</b> · Choose a closer tile or change Save TU for.`);
+    }
+    if (!Number.isFinite(c)) return hint(last + (solid ? `${solid} <span class="dim">· pick a fire mode to shoot at it.</span>` : `<span class="bad">Can't get there this turn.</span>`));
     // With a mouse the route waits until the pointer has rested on a tile a while; a tap shows it at once.
-    if (lastPointer === "mouse" && !routeReady) return hint(`<b>Move</b> <span class="dim">${routeDelay ? "Hold still to plot the route." : ""} Click to go.</span>`);
+    if (lastPointer === "mouse" && !routeReady) return hint(`${last}<b>Move</b> <span class="dim">${routeDelay ? "Hold still to plot the route." : ""} Click to go.</span>`);
     const path = battle.map.route(reach.prev, hover);
     view.showPath(path, true);
     const stand = selected.kneeling ? STAND_TU : 0;
     const via = battle.map.thing[i];
     const climb = via === "stairs" ? ` Stairs: ${STAIRS_TU} TU a storey.` : via === "lift" ? ` Lift: ${LIFT_TU} TU a storey.` : "";
-    return hint(`<b>Move</b> ${c + stand} TU <span class="dim">(${selected.tu - c - stand} left)${stand ? ", stands up first" : ""}.${climb} ${tap} to go.</span>`);
+    const left = selected.tu - c - stand;
+    let detail = "";
+    if (intelOn()) {
+      const { at, cover, contacts } = arrivalIntel(battle, selected, path);
+      view.showIntel(at, cover, contacts.filter(a => lvl(a) <= view.level));
+      const reserve = battle.reactionBudget(selected);
+      if (reserve !== null && left < reserve) detail += " Below reflex cost.";
+      if (cover.length) detail += " Cover on " + cover.length + (cover.length === 1 ? " side." : " sides.");
+      if (battle.alienSeen) detail += " Contacts in sight from here: " + contacts.length + ".";
+    }
+    return hint(`${last}<b>Move</b> ${c + stand} TU <span class="dim">(${left} left)${stand ? ", stands up first" : ""}.${climb}${detail} ${tap} to go.</span>`);
   }
-  if (mode === "face") return hint(`<b>Turn</b> to face here, 1 TU per 45°. ${tap} to turn.`);
+  if (mode === "face") {
+    const { facing, reason, cost } = battle.previewTurn(selected, hover, savedTU(selected, false));
+    if (!reason) view.showFacing(facing, true);
+    return hint(reason ?? `<b>Turn</b> ${cost} TU · ${selected.tu - cost} left. ${tap} to face here.`);
+  }
   if (mode === "stun") {
     const t = visibleAlienAt(hover);
     if (!t) return hint(`<span class="dim">Stun baton: pick the alien when you're next to it.</span>`);
@@ -245,6 +367,7 @@ function defaultHint(): string {
   if (auto) return `<span class="dim">Autoplay is fighting ${DOCTRINES[auto.doctrine].name.toLowerCase()}ly. Take over, or open the timeline to take command from an earlier round.</span>`;
   if (battle.side !== "human") return `<span class="dim">Alien activity…</span>`;
   if (!selected) return `<span class="dim">Pick one of your people.</span>`;
+  if (mode === "face") return "Choose a direction to face. Each 45° costs 1 TU.";
   if (mode !== "move") return `<span class="dim">Pick a target. Esc or the same button cancels.</span>`;
   return `<span class="dim">${lastPointer === "mouse" ? "Click" : "Tap"} a tile to move. Drag or WASD to pan, Q/E to turn, scroll or pinch to zoom.</span>`;
 }
@@ -307,6 +430,21 @@ canvas.addEventListener("pointermove", (e) => {
   preview();
 });
 
+function turnTo(t: Point) {
+  if (!battle || !selected || busy()) return;
+  const held = savedTU(selected, false);
+  const { reason } = battle.previewTurn(selected, t, held);
+  if (reason) return toast(reason, true);
+  mode = "move";
+  act(battle.face(selected.id, t, held));
+}
+
+cam.onTurn = e => {
+  if (busy() || !selected) return;
+  const t = pickTile(e);
+  if (t) turnTo(t);
+};
+
 cam.onClick = (e) => {
   lastPointer = e.pointerType === "mouse" ? "mouse" : "touch";
   if (busy() || !battle) return;
@@ -315,6 +453,7 @@ cam.onClick = (e) => {
   const confirmed = lastPointer === "mouse" || same(t, hover);
   hover = t;
   if (!t) return preview();
+  if (mode === "face") return confirmed ? turnTo(t) : preview();
   const there = battle.unitAt(t);
   if (there && there.side === "human" && conscious(there) && mode !== "heal" && there !== selected) {
     select(there);
@@ -330,10 +469,12 @@ cam.onClick = (e) => {
   if (!confirmed) return preview();
   const id = selected.id;
   if (mode === "move") {
-    if (!reach || !Number.isFinite(reach.cost[battle.map.idx(t.x, t.y, lvl(t))])) return toast("Can't get there this turn", true);
-    act(battle.move(id, t));
-  } else if (mode === "face") {
-    act(battle.face(id, t));
+    const i = battle.map.idx(t.x, t.y, lvl(t));
+    if (!reach || !Number.isFinite(reach.cost[i])) {
+      return toast(Number.isFinite(unrestricted?.cost[i]) ? "Move would use saved TU" : "Can't get there this turn", true);
+    }
+    if (samePoint(selected, t)) return;
+    act(battle.move(id, t, savedTU(selected)));
   } else if (mode === "stun") {
     const a = visibleAlienAt(t);
     const p = a && battle.previewStun(id, a);
@@ -361,6 +502,7 @@ function act(events: BattleEvent[]) {
   playing = true;
   view.showPath([], true);
   view.showReach([]);
+  $("intelKey").hidden = true;
   hint("");
   refreshHud();
 }
@@ -371,6 +513,10 @@ function apply(e: BattleEvent): number {
   switch (e.kind) {
     case "move": {
       const u = b.unit(e.unit);
+      const race = u.side === "alien" ? u.mind?.race ?? "strider" : undefined;
+      if (e.seen || b.humans.some(h => conscious(h) && Math.hypot(h.x-e.to.x, h.y-e.to.y, 4*(lvl(h)-lvl(e.to))) <= 9)) {
+        sound?.step(b.map.groundAt(e.to.x, e.to.y, lvl(e.to)), pan(e.to, !e.seen), race, !e.seen);
+      }
       view.stepTo(e.unit, e.to, e.facing);
       if (u.side === "alien") {
         view.setVisible(e.unit, e.seen);
@@ -378,21 +524,24 @@ function apply(e: BattleEvent): number {
       }
       // Follow your own people up and down the stairs.
       if (u === selected && lvl(e.to) !== view.level) showLevel(lvl(e.to));
-      if (u === selected) view.select({ ...u, x: e.to.x, y: e.to.y, z: e.to.z });
+      if (u === selected) view.select({ ...u, facing: e.facing, x: e.to.x, y: e.to.y, z: e.to.z });
       const w = view.world(e.to);
       cam.lookAt(w.x, w.z);
       return 0.15;
     }
     case "face":
       view.face(e.unit, e.facing);
+      if (selected?.id === e.unit) view.showFacing(e.facing);
       return 0.04;
     case "kneel":
       view.pose(b.unit(e.unit));
       return 0.12;
     case "door":
+      sound?.effect("door", pan(e.at, !b.visible[b.map.idx(e.at.x, e.at.y, lvl(e.at))]));
       view.openDoor(e.at);
       return 0;
     case "wreck": {
+      if (e.broke) sound?.effect(e.was === "Window" ? "glass" : "collapse", pan(e.at, !e.seen));
       view.wreck(e);
       if (e.broke || e.amount) view.fog(b);
       if (!e.seen) return 0;
@@ -400,6 +549,7 @@ function apply(e: BattleEvent): number {
       return e.broke ? 0.3 : 0.1;
     }
     case "shot": {
+      sound?.effect(e.plasma ? "pulse" : "impact", pan(e.from, !e.seen));
       view.tracer(e.from, e.to, e.plasma, !e.seen);
       if (e.seen) view.setVisible(e.unit, true);
       return 0.42;
@@ -425,6 +575,7 @@ function apply(e: BattleEvent): number {
       const pos = view.unitPos(e.unit);
       if (pos) cam.lookAt(pos.x, pos.z);
       if (!met.has(e.unit)) {
+        sound?.contact(a.mind?.race ?? "strider", pan(a));
         met.add(e.unit);
         contactCard(a);
       }
@@ -581,6 +732,7 @@ $("camAction").addEventListener("click", cycleActionCam);
 function settle() {
   const b = battle!;
   view.sync(b);
+  sound?.mood(b.aliens.some(a => conscious(a) && b.isSeen(a)), !!selected && b.map.groundAt(selected.x, selected.y, lvl(selected)) === "floor");
   refreshLevels();
   if (b.outcome) return results(b.outcome);
   if (auto) {
@@ -632,6 +784,7 @@ function refreshHud() {
     !w.weapon ? "Unarmed" : usesHeat(w) ? `${w.weapon.name} ${w.overheated ? "OVERHEATED" : `heat ${Math.round(w.heat ?? 0)}%`}` : `${w.weapon.name} ${w.ammo}/${w.weapon.ammo} · ${w.clips ?? 0} clip${w.clips === 1 ? "" : "s"}`;
   const gear = u ? [gun(u), ...u.tools.map((t) => (t.tool.kind === "medkit" ? `${t.tool.name} ×${t.uses}` : t.tool.name))].filter(Boolean) : [];
   $("unitGear").textContent = gear.join(" · ");
+  updateReserve(u, b);
   bar("Tu", u?.tu ?? 0, u?.stats.tu ?? 1);
   bar("Hp", u?.health ?? 0, u?.stats.health ?? 1, u?.wounds ? `bleeding ${u.wounds}` : "");
   bar("Mo", u?.morale ?? 0, 100);
@@ -647,7 +800,7 @@ function refreshHud() {
       const sm = u.weapon?.modes[m];
       enabled &&= !!sm && canFire(u);
       btn.hidden = !sm;
-      if (sm) label += ` ${tuCost(u.stats.tu, sm.tuPct)}`;
+      if (sm) label += ` ${b.shotTu(u, m)}`;
     } else if (u && (m === "stun" || m === "heal")) {
       const tool = u.tools.find((t) => t.tool.kind === (m === "stun" ? "stun" : "medkit"));
       btn.hidden = !tool;
@@ -796,7 +949,7 @@ function brief(p: Prologue) {
        ${m.reads?.length ? `<h2>What we can tell</h2><ul class="reads">${m.reads.map((r) => `<li>${escape(r)}</li>`).join("")}</ul>` : ""}
        <ul class="squadlist">${team.join("")}</ul>
        <p class="dim">Fleeing from the battlefield keeps half of what you found. Anyone who falls here is gone for good.${p.battle.humanLeader !== null ? " Lose whoever leads (★) and the rest are shaken for a while." : ""}</p>`,
-      [{ label: "Begin", go: true, run: () => banner("Turn 1") }],
+      [{ label: "Begin", go: true, run: beginCombat }],
     );
     return;
   }
@@ -813,6 +966,8 @@ function brief(p: Prologue) {
          <li>Everything costs <b>time units</b> (TU): 4 a step, 6 diagonally, more through doors and rubble. Shots cost a share of your full TU.</li>
          <li>TU you don't spend stay with you through the alien's turn. Anyone who sees it move and is quicker on the draw (reactions × TU left) fires on reflex. So does it.</li>
          <li>${escape(lightRead(p.light))}</li>
+         <li>Right-click to face a tile, or use Turn (F). Right-drag rotates the camera. The gold arc shows facing.</li>
+         <li>Save TU for protects one action per soldier while walking and turning. Tick +4 to turn to allow a full about-face after moving. Other actions can still spend those TU.</li>
          <li>Kneeling steadies your aim. Cover between you and a target soaks up shots; so does cover between it and you.</li>
          <li>Shots break things. Pistols only smash glass and crates; rifles and shotguns get through doors, trees and cars; only plasma brings down a wall. Aim at a wall or car to see what's left of it. Stairs, lifts and floors never break.</li>
          <li>Big hits leave you bleeding until a medikit stops it. Seeing friends die drains morale; frightened people freeze.</li>
@@ -822,12 +977,13 @@ function brief(p: Prologue) {
     [
       { label: "Saves", keepOpen: true, run: () => $("openSaves").click() },
       { label: "Skip the prologue", run: () => host?.skip() },
-      { label: "Begin", go: true, run: () => banner("Turn 1") },
+      { label: "Begin", go: true, run: beginCombat },
     ],
   );
 }
 
 function results(o: Outcome) {
+  stopSound();
   const b = battle!;
   auto = null;
   timeline.played(b, b.turn, false);
@@ -1007,6 +1163,7 @@ function beginAuto(d: Doctrine, skip: boolean) {
   selected = null;
   view.select(null);
   view.showReach([]);
+  $("intelKey").hidden = true;
   view.showPath([], true);
   log(`Autoplay takes over: ${DOCTRINES[d].name.toLowerCase()}.`);
   if (skip) return skipToEnd();
@@ -1085,6 +1242,7 @@ function rewindTo(round: number) {
   estimating++;
   settled = null;
   $("combatModal").hidden = true;
+  startSound();
   timeline.rewind(b, round, Math.floor(Math.random() * 2 ** 31));
   $("timelinePanel").hidden = true;
   rebuildView();
@@ -1271,6 +1429,7 @@ window.addEventListener("blur", () => {
 
 window.addEventListener("keydown", (e) => {
   if (root.hidden || e.metaKey || e.ctrlKey || e.altKey || !$("combatModal").hidden) return;
+  if (e.target === reserveMode && (e.key.startsWith("Arrow") || e.key === " " || e.key === "Enter")) return;
   const k = e.key.toLowerCase();
   if (PAN_KEYS[k]) {
     held.add(k);
@@ -1284,6 +1443,8 @@ window.addEventListener("keydown", (e) => {
   else if (k === "r") $("reload").click();
   else if (k === "n" || k === "tab") $("nextUnit").click();
   else if (k === "escape") !busy() && setMode("move");
+  else if (k === "i") $("intel").click();
+  else if (k === "g") $("combatGrid").click();
   else if (k === "c") cycleActionCam();
   else if (k === "q") cam.turn(-45);
   else if (k === "e") cam.turn(45);
@@ -1309,6 +1470,8 @@ window.addEventListener("resize", resize);
 
 /** Shows the combat screen with a fresh prologue battle and its briefing. */
 export function openCombat(h: CombatHost): void {
+  stopSound();
+  savedActions.clear();
   host = h;
   battle = h.prologue.battle;
   faces = assignFaces(battle.humans);
@@ -1340,6 +1503,7 @@ export function openCombat(h: CombatHost): void {
   buildScene();
   for (const u of battle.units) view.addUnit(u, unitLook(u), unitShape(u));
   view.setLevel(0);
+  view.showGrid(gridOn());
   cam.setHeight(0);
   view.sync(battle);
   refreshLevels();
@@ -1359,6 +1523,7 @@ export function openCombat(h: CombatHost): void {
 }
 
 export function closeCombat(): void {
+  stopSound();
   root.hidden = true;
   clearQueue();
   hideContact();
@@ -1376,7 +1541,7 @@ function frame(now: number) {
   if (root.hidden) return;
   if (battle) pump(dt);
   cam.update(dt);
-  view.update(dt, camera.position, auto ? speed : 1);
+  view.update(dt, camera.position, auto ? speed : 1, cam.focus);
   placeFloaters(dt);
   renderer.render(scene, camera);
 }

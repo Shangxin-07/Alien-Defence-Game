@@ -3,7 +3,7 @@ import { Battle, Unit, alive, conscious } from "../src/tactical/battle";
 import { CITY_BOTTOM, CITY_LEVELS, CITY_SIZE, CITY_STYLES, buildCity, connect } from "../src/tactical/cityMap";
 import { TacMap, dist, facingTo, lvl } from "../src/tactical/map";
 import { SPOILS, prologueCity, startPrologue } from "../src/tactical/prologue";
-import { DIAGONAL_TU, STAIRS_TU, STEP_TU, TOOLS, WEAPONS, baseHitChance, tuCost } from "../src/tactical/rules";
+import { STAND_TU, DIAGONAL_TU, STAIRS_TU, STEP_TU, TOOLS, WEAPONS, baseHitChance, tuCost } from "../src/tactical/rules";
 
 function unit(id: number, side: "human" | "alien", x: number, y: number, facing = 2): Unit {
   const stats = { tu: 60, health: 40, bravery: 50, reactions: 50, accuracy: 60, melee: 70, armour: 0 };
@@ -322,4 +322,34 @@ describe("prologue", () => {
       else expect(conscious(b.alien)).toBe(false);
     }
   });
+});
+
+it("enforces the selected action budget including the cost of standing", () => {
+  const h = unit(1, "human", 1, 2);
+  const b = new Battle(openMap(), [h]);
+  const saved = b.shotTu(h, "aimed");
+  h.kneeling = true;
+  h.tu = saved + STAND_TU + STEP_TU;
+  expect(b.reach(h, saved).cost[b.map.idx(3,2)]).toBe(Infinity);
+  expect(b.move(h.id, {x:3,y:2}, saved)).toEqual([]);
+  expect(h.kneeling).toBe(true);
+  b.move(h.id, {x:2,y:2}, saved);
+  expect(h.x).toBe(2);
+  expect(h.tu).toBe(saved);
+  expect(b.previewShot(h.id, {x:4,y:2}, "aimed").reason).toBeNull();
+});
+
+it("turns in place, spots a contact and respects a reserved action", () => {
+  const h = unit(1, "human", 6, 2, 2);
+  const a = unit(2, "alien", 1, 2);
+  const b = new Battle(openMap(), [h,a]);
+  expect(b.isSeen(a)).toBe(false);
+  const saved = b.shotTu(h, "snap");
+  h.tu = saved + 3;
+  expect(b.face(h.id,a,saved)).toEqual([]);
+  expect(b.face(h.id,h)).toEqual([]);
+  h.tu++;
+  expect(b.face(h.id,a,saved).some(e => e.kind === "spot")).toBe(true);
+  expect(h).toMatchObject({ x: 6, y: 2, facing: 6, tu: saved });
+  expect(b.isSeen(a)).toBe(true);
 });

@@ -32,16 +32,26 @@ export function streetProp(look: CoverLook, paint: string, size: number, height:
   const m = new Model();
   if (look === "car" || look === "wreck") {
     const wreck = look === "wreck";
-    m.box(paint, .98, .28, .58, 0, .26, 0);
-    m.box(wreck ? rubber : "#547588", .57, .22, .5, -.04, .5, 0);
-    m.box(paint, .51, .055, .51, -.04, .62, 0);
-    m.box(paint, .042, .22, .52, .05, .5, 0);
+    // A compact saloon on a 3 × 2 footprint. Local +X is the bonnet.
+    const glass = wreck ? "#241f1c" : "#405e70";
+    m.box(rubber, 2.56, .18, 1.23, 0, .255, 0);
+    m.box(paint, 2.86, .395, 1.39, 0, .488, 0);
+    m.box(paint, 2.71, .068, 1.32, 0, .7, 0);
+    m.box(glass, 1.31, .342, 1.225, -.14, .88, 0);
+    m.box(paint, 1.34, .068, 1.275, -.14, 1.077, 0);
     for (const side of [-1, 1]) {
-      m.box(steel, .052, .08, .59, side * .48, .19, 0);
+      m.part(new BoxGeometry(.074, .47, 1.195).rotateZ(side * .7), glass, -.14 + side * .79, .877, 0);
+      m.box(steel, .072, .093, 1.43, side * 1.425, .336, 0);
+      m.box(rubber, .04, .13, .63, side * 1.435, .52, 0);
+      m.box(steel, .038, .078, .31, side * 1.467, .39, 0);
+      m.box(paint, .084, .35, .035, -.17, .88, side * .612);
+      m.box(rubber, 2.68, .04, .025, 0, .46, side * .7);
+      if (!wreck) m.box(paint, .16, .085, .143, .49, .785, side * .719);
       for (const end of [-1, 1]) {
-        m.part(new CylinderGeometry(.134, .134, .1, 10).rotateX(Math.PI / 2), rubber, end * .31, .14, side * .275);
-        m.part(new CylinderGeometry(.071, .071, .105, 8).rotateX(Math.PI / 2), steel, end * .31, .14, side * .275);
-        m.box(wreck ? rubber : end > 0 ? "#ffedb4" : "#e3462d", .035, .072, .13, end * .49, .33, side * .19);
+        m.part(new CylinderGeometry(.248, .248, .16, 16).rotateX(Math.PI / 2), rubber, end * .94, .25, side * .669);
+        m.part(new CylinderGeometry(.136, .136, .17, 12).rotateX(Math.PI / 2), wreck ? rubber : steel, end * .94, .25, side * .672);
+        m.box(wreck ? rubber : end > 0 ? "#ffedb4" : "#e3462d", .04, .116, .267, end * 1.43, .586, side * .505);
+        m.box(steel, .108, .024, .025, -.407 + end * .34, .632, side * .7);
       }
     }
   } else if (look === "bench") {
@@ -65,22 +75,45 @@ export function streetProp(look: CoverLook, paint: string, size: number, height:
       m.box(look === "bin" ? "#253e40" : trim, size + .02, .06, size + .02, 0, height, 0);
     }
   }
+  const g = m.finish();
+  if (look === "barrier") g.scale(1, 1.15, .33);
+  if (look === "parapet") g.scale(1, 1.65, .18);
+  if (look === "bench") g.scale(1.1, 1.04, 1);
+  return g;
+}
+
+/** Neighbours N/E/S/W form a four-bit mask. Corners and T joins meet at the tile centre. */
+export function wallPanel(paint: string, height: number, mask: number) {
+  const m = new Model();
+  const segment = (x: number, z: number, w: number, d: number) => {
+    m.box(paint, w, height - .045, d, x, (height - .045) / 2, z);
+    m.box(trim, w + .008, .045, d + .008, x, height - .0225, z);
+    m.box("#475060", w + .012, .095, d + .012, x, .0475, z);
+  };
+  const through = mask === 0 ? 10 : (mask & (mask - 1)) === 0 ? (mask & 5 ? 5 : 10) : mask;
+  if (through & 10) {
+    const west = through & 8 ? -.5 : -.082, east = through & 2 ? .5 : .082;
+    segment((west + east) / 2, 0, east - west, .164);
+  }
+  if (through & 5) {
+    const north = through & 1 ? -.5 : .082, south = through & 4 ? .5 : -.082;
+    segment(0, (north + south) / 2, .164, south - north);
+  }
   return m.finish();
 }
 
-export function facade(kind: "wall" | "door", paint: string, height: number) {
+export function doorway(frame: boolean, height: number) {
   const m = new Model();
-  const door = kind === "door";
-  const s = door ? .88 : 1;
-  m.box(paint, s, height - .07, s, 0, (height - .07) / 2, 0);
-  m.box(door ? "#b47743" : trim, s, .075, s, 0, height - .037, 0);
-  m.box(door ? "#382d28" : "#475060", s + .012, .14, s + .012, 0, .07, 0);
-  if (door) {
-    for (const side of [-1, 1]) {
-      m.box("#e6b259", .13, .065, .92, side * .29, .48, 0);
-      m.box("#e6b259", .92, .065, .13, 0, .48, side * .29);
-    }
-    m.box("#ffcd73", .64, .015, .095, 0, height + .01, 0);
+  if (frame) {
+    for (const side of [-1,1]) m.box("#574235", .091, 1.666, .19, side * .455, .833, 0);
+    m.box("#574235", 1, .081, .19, 0, 1.695, 0);
+    m.box("#849099", 1, height - 1.735, .16, 0, (height + 1.735) / 2, 0);
+    m.box("#ffcb70", .4, .026, .2, 0, 1.72, 0);
+  } else {
+    m.box("#925937", .806, 1.63, .056, 0, .825, 0);
+    m.box("#b77a4d", .635, .59, .069, 0, 1.175, 0);
+    m.box("#794427", .635, .48, .069, 0, .423, 0);
+    m.box("#e6b259", .133, .034, .146, .282, .785, 0);
   }
   return m.finish();
 }
@@ -148,7 +181,7 @@ export function furniture(kind: Furniture) {
       }
     }
   }
-  return m.finish();
+  return m.finish().scale(1.045, kind === "desk" ? 1.2 : kind === "sofa" ? 1.1 : 1.36, 1.05);
 }
 
 /** Local +Z faces the street. Striped canvas and a small illuminated fascia. */
@@ -164,7 +197,7 @@ export function storefront(teal: boolean, quarter: number) {
   m.box(rubber, .96, .195, .115, 0, 1.14, .1);
   m.box(accent, .855, .115, .02, 0, 1.14, .163);
   for (const x of [-.31, -.165, -.024, .155, .26]) m.box("#fff3c4", .072, .08, .018, x, 1.14, .176);
-  return m.finish().rotateY(quarter * Math.PI / 2);
+  return m.finish().translate(0, .66, 0).rotateY(quarter * Math.PI / 2);
 }
 
 export function streetDetail(kind: "drain" | "papers" | "mat") {

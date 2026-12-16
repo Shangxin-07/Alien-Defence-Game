@@ -1,11 +1,15 @@
+import { bearing, stepPitch } from "../src/tactical/sound";
+import { arrivalIntel, budgetColor } from "../src/tactical/intel";
+import { PointLight, SpotLight } from "three";
 import { Atmosphere, weather } from "../src/tactical/atmosphere";
 import { Battle } from "../src/tactical/battle";
-import { figure, furniture, storefront } from "../src/tactical/models";
+import { doorway, wallPanel, streetProp, figure, furniture, storefront } from "../src/tactical/models";
 import { RACES } from "../src/tactical/aliens";
 import { Motion } from "../src/tactical/motion";
 import { Color, InstancedMesh, Matrix4, Scene, Texture, Vector3 } from "three";
 import { expect, it } from "vitest";
-import { CITY_STYLES } from "../src/tactical/cityMap";
+import { buildCity, CITY_STYLES } from "../src/tactical/cityMap";
+import { strike } from "../src/tactical/terrain";
 import { TacMap } from "../src/tactical/map";
 import { prologueCity, startPrologue, unitLook } from "../src/tactical/prologue";
 import { TacticalView } from "../src/tactical/view";
@@ -44,7 +48,9 @@ it("leaves the floor intact when a door opens", () => {
   view.openDoor({ x: 3, y: 2 });
   expect(floor.instanceMatrix.array).toEqual(before);
   const door = batches.find(b => b.name === "door")!;
-  expect(door.instanceMatrix.array[0]).toBeCloseTo(.12);
+  expect(door.instanceMatrix.array[0]).toBeCloseTo(0);
+  expect(Math.abs(door.instanceMatrix.array[2])).toBeCloseTo(1);
+  expect(door.instanceMatrix.array[12]).toBeCloseTo(.608);
 });
 
 it("draws the route even after an empty preview and clears the destination afterwards", () => {
@@ -136,4 +142,106 @@ it("retains damage after another object breaks and keeps unseen hits quiet", () 
   expect(view.root.children.length).toBe(count);
   expect(map.wear.every(w => w === 0)).toBe(true);
   expect(map.thingAt(2, 3)).toBe("wall");
+});
+
+it("rotates the sound field and gives unseen steps only a rough bearing", () => {
+  expect(bearing(6, 0, 0, false)).toBeCloseTo(-bearing(6, 0, 180, false));
+  expect(bearing(4, 2, 0, true)).toBe(bearing(17, -8, 0, true));
+  expect(bearing(0, 2, 0, true)).toBe(0);
+  expect(stepPitch("rubble")).not.toBe(stepPitch("floor"));
+  expect(stepPitch("road", "shade")).not.toBe(stepPitch("road", "brute"));
+});
+
+it("projects facing and cover without exposing unseen contacts or moving the unit", () => {
+  const p = startPrologue(prologueCity(7), 7);
+  const u = { ...p.battle.humans[0], x: 1, y: 2, z: 0, facing: 0 };
+  const a = { ...p.battle.aliens[0], x: 4, y: 2, z: 0 };
+  const m = new TacMap(6, 6);
+  m.thing[m.idx(2,1)] = "cover";
+  const b = new Battle(m, [u,a]);
+  const path = [{ x: 2, y: 2 }];
+  const preview = arrivalIntel(b, u, path);
+  expect(preview.cover).toHaveLength(1);
+  expect(preview.at.facing).toBe(2);
+  expect(u.x).toBe(1);
+  expect(u.facing).toBe(0);
+  expect(b.canSee(preview.at, a)).toBe(true);
+  expect(preview.contacts).toEqual([]);
+  expect(budgetColor(15, 60, 15)).not.toBe(budgetColor(14, 60, 15));
+  expect(budgetColor(30, 60, null)).not.toBe(budgetColor(29, 60, null));
+});
+
+it("casts shadows at night and clears temporary lighting on rebuild", () => {
+  const s = new Scene(), view = new TacticalView(s), m = new TacMap(6, 6);
+  view.build(m, CITY_STYLES.temperate, [{x: 1, y: 2}]);
+  const lamp = s.children.find(o => o instanceof SpotLight) as SpotLight;
+  const impact = s.children.find(o => o instanceof PointLight) as PointLight;
+  view.showGrid(true);
+  view.update(.01, new Vector3(0, 8, 6));
+  expect(lamp.castShadow).toBe(true);
+  expect(lamp.intensity).toBeGreaterThan(0);
+  view.tracer({x:1, y:2}, {x:3, y:2}, true, false);
+  expect(impact.intensity).toBeGreaterThan(0);
+  view.update(.5, new Vector3(0, 8, 6));
+  expect(impact.intensity).toBe(0);
+  view.build(m, CITY_STYLES.temperate, [], "day");
+  expect(lamp.intensity).toBe(0);
+});
+
+it("projects sight through a door opened en route without changing the live map", () => {
+  const p = startPrologue(prologueCity(7), 7);
+  const u = { ...p.battle.humans[0], x: 3, y: 1, z: 0, facing: 4 };
+  const a = { ...p.battle.aliens[0], x: 4, y: 2, z: 0 };
+  const m = new TacMap(6, 6);
+  m.thing[m.idx(3,2)] = "door";
+  const b = new Battle(m, [u, a]);
+  b.restore({ ...b.snapshot(), inView: [a.id] }, 7);
+  const path = [{x:3,y:2}, {x:2,y:3}, {x:1,y:3}, {x:2,y:2}];
+  const preview = arrivalIntel(b, u, path);
+  expect(b.canSee(preview.at, a)).toBe(false);
+  expect(preview.contacts.map(c => c.id)).toEqual([a.id]);
+  expect(b.map.thingAt(3,2)).toBe("door");
+});
+
+it("keeps a standing figure below the lintel and a saloon inside six tiles", () => {
+  const size = (g: ReturnType<typeof figure>) => {
+    g.computeBoundingBox();
+    const extent = g.boundingBox!.getSize(new Vector3());
+    g.dispose();
+    return extent;
+  };
+  const door = size(doorway(false, 2.02));
+  expect(door.y).toBeGreaterThan(1.42);
+  expect(door.z).toBeLessThan(.16);
+  expect(size(wallPanel("#888888", 2.02, 10)).z).toBeLessThan(.2);
+  const car = size(streetProp("car", "#555555", 1, 1));
+  expect(car.x).toBeGreaterThan(2.8);
+  expect(car.x).toBeLessThan(3);
+  expect(car.z).toBeGreaterThan(1.45);
+  expect(car.z).toBeLessThan(2);
+});
+
+it("parks one solid vehicle across six tiles and shares damage through a rewind", () => {
+  const { map } = buildCity(42, CITY_STYLES.temperate);
+  const cars = new Set(map.vehicles.values());
+  expect(cars.size).toBeGreaterThan(0);
+  for (const tiles of cars) {
+    expect(tiles).toHaveLength(6);
+    for (const i of tiles) {
+      const {x,y} = map.at(i);
+      expect(map.walkable(x,y)).toBe(false);
+      expect(map.vehicle(i)).toBe(tiles);
+    }
+  }
+  const tiles = [...cars].find(t => map.look[t[0]] === "car")!;
+  const b = new Battle(map, []);
+  const snap = b.snapshot();
+  strike(map, tiles[1], 20, 1);
+  expect(tiles.every(i => map.wear[i] === 20)).toBe(true);
+  strike(map, tiles[4], 25, 1);
+  expect(tiles.every(i => map.look[i] === "wreck")).toBe(true);
+  strike(map, tiles[2], 90, 1);
+  expect(tiles.every(i => map.thing[i] === "none" && !map.vehicle(i))).toBe(true);
+  b.restore(snap, 1);
+  expect(tiles.every(i => map.vehicle(i) === tiles && map.look[i] === "car")).toBe(true);
 });

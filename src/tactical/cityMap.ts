@@ -390,6 +390,7 @@ export function buildCity(seed: number, style: CityStyle): CityBattlefield {
   const junction = { x: ROAD_A + 1, y: ROAD_A + 1 };
   map.thing[map.idx(junction.x, junction.y)] = "none";
   map.look[map.idx(junction.x, junction.y)] = null;
+  parkVehicles(map, lights);
   connect(map, junction);
 
   // The survivors hide in the first building of the first block; the alien starts across the junction.
@@ -409,11 +410,54 @@ export function buildCity(seed: number, style: CityStyle): CityBattlefield {
     }
   }
   if (map.thingAt(alienStart.x, alienStart.y) !== "none") {
-    // Fall back to the road, which is always clear in the middle.
-    alienStart = { x: ROAD_B - 2, y: N - 3 };
-    map.thing[map.idx(alienStart.x, alienStart.y)] = "none";
+    // A parked car can now occupy both lanes. Find a clear tile near the far kerb.
+    alienStart = { x: ROAD_B, y: N - 3 };
+    while (alienStart.y > ROAD_B && !map.walkable(alienStart.x, alienStart.y)) alienStart.y--;
   }
   return { map, humanStart, alienStart, lights: working };
+}
+
+/** Treat the scattered parking rolls as candidates. Never leave half a car in a narrow gap. */
+function parkVehicles(map: TacMap, lights: Point[]) {
+  const candidates: { i: number; look: "car" | "wreck" }[] = [];
+  const posts = new Set(lights.map(p => map.idx(p.x, p.y)));
+  map.look.forEach((look, i) => {
+    if (look !== "car" && look !== "wreck") return;
+    candidates.push({ i, look });
+    map.look[i] = null;
+    map.thing[i] = "none";
+  });
+  for (const { i, look } of candidates) {
+    const { x, y } = map.at(i);
+    const ground = map.ground[i];
+    const vertical = ground === "yard" ? true : x >= ROAD_A + 1 && x < ROAD_B && (y < ROAD_A || y > ROAD_B);
+    const left = x - (vertical ? Number(x === ROAD_B - 1) : 1);
+    const top = y - (vertical ? 1 : Number(y === ROAD_B - 1));
+    const tiles: number[] = [];
+    for (let row = 0; row < (vertical ? 3 : 2); row++) for (let col = 0; col < (vertical ? 2 : 3); col++) {
+      const a = left + col, b = top + row;
+      if (!map.inside(a,b) || (a === ROAD_A + 1 && b === ROAD_A + 1)) continue;
+      const j = map.idx(a,b);
+      if (map.building[j] >= 0 || map.thing[j] !== "none" || posts.has(j) || map.ground[j] !== ground) continue;
+      if (map.thingAt(a+1,b) === "door" || map.thingAt(a-1,b) === "door" ||
+          map.thingAt(a,b+1) === "door" || map.thingAt(a,b-1) === "door") continue;
+      tiles.push(j);
+    }
+    if (tiles.length !== 6) continue;
+    for (const j of tiles) {
+      map.vehicles.set(j, tiles);
+      map.look[j] = look;
+      map.thing[j] = "cover";
+    }
+  }
+}
+
+function removeBlocker(map: TacMap, index: number) {
+  for (const i of map.vehicle(index) ?? [index]) {
+    map.thing[i] = map.thing[i] === "wall" ? "door" : "none";
+    map.look[i] = null;
+    map.vehicles.delete(i);
+  }
 }
 
 /**
@@ -454,9 +498,8 @@ export function connect(map: TacMap, from: Point): void {
     }
     if (!lost) return;
     if (fix) {
-      const t = map.thing[fix.i];
-      map.thing[fix.i] = t === "tree" || t === "cover" ? "none" : "door";
-      map.look[fix.i] = null;
+      if (map.thing[fix.i] === "cover" || map.thing[fix.i] === "tree") removeBlocker(map, fix.i);
+      else map.thing[fix.i] = "door";
       continue;
     }
     // Nothing on the level to knock through: run stairs to it from a level that's reached.
@@ -479,8 +522,7 @@ export function connect(map: TacMap, from: Point): void {
     // Walled in by more than one tile, say a row of trees: dig toward the nearest open ground.
     const dig = tunnel(map, cost);
     if (dig < 0) return;
-    map.thing[dig] = map.thing[dig] === "wall" ? "door" : "none";
-    map.look[dig] = null;
+    removeBlocker(map, dig);
   }
 }
 
