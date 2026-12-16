@@ -138,7 +138,7 @@ export function playPrologue(host: FightHost): void {
     if (!campaign.bases.length) host.suggestSite(city);
     host.refresh();
   };
-  const prologue = startPrologue(city, seed);
+  let prologue = startPrologue(city, seed);
   // They keep what they walked out with: whatever is left in their guns, their medikit, and what they were wearing.
   // Research and building come from their attributes; the campaign works those out when they join.
   const enlist = (people: { name: string; role: string; gender?: Gender; profile?: Profile; stats: Stats; health: number; gear: Gear; deeds?: Deeds }[], fallen: CombatResult["fallen"] = []) =>
@@ -153,6 +153,10 @@ export function playPrologue(host: FightHost): void {
     );
   openCombat({
     prologue,
+    changeDistrict(district) {
+      prologue = startPrologue(city, seed, district);
+      openCombat({ ...this, prologue });
+    },
     finish: (r) => {
       campaign.recordPrologue({ city: city.name, outcome: r.outcome, recovered: r.recovered, survivors: r.survivors, turns: r.turns });
       enlist(r.people, r.fallen);

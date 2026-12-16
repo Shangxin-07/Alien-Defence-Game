@@ -429,3 +429,11 @@
   .reserve-row { flex-wrap: wrap; gap: 4px 6px; font-size: 10px; }
   .reserve-row select { padding: 3px; }
 }
+
+.combat #evacSite { color: #ffcd75; text-align: left; padding: 6px 8px; font-size: 11px; border-color: #b98e5159; background: #f4ae4410; }
+.combat #evacSite.complete { color: var(--coast); border-color: currentColor; }
+@media (max-width: 720px), (max-height: 500px) {
+  .combat #evacSite { font-size: 9px; padding: 4px; }
+}
+
+#districtChoice { font: inherit; margin: 0 3px; padding: 4px 7px; background: #102434; border: 1px solid #49716f; color: var(--coast); border-radius: 3px; }

@@ -6,6 +6,7 @@ import { AlienMind, Personality, RACES, RaceId, Squad, alienName, alienStats, re
 import { Battle, Outcome, Unit, alive, conscious } from "./battle";
 import { CITY_STYLES, CityStyle, buildCity } from "./cityMap";
 import { Point, dist, facingTo, lvl } from "./map";
+import { District, districtFor } from "./district";
 import { hashText, mulberry32 } from "./random";
 import { ALIEN_GUN_INTACT, ArmourId, GEAR, GunId, Kit, fightKit } from "../campaign/armoury";
 import type { PerkId } from "./perks";
@@ -235,11 +236,11 @@ export function prologueCity(seed: number): City {
   return big[seed % big.length];
 }
 
-export function startPrologue(city: City, seed: number): Prologue {
+export function startPrologue(city: City, seed: number, district: District = "crash"): Prologue {
   const biome = biomeAt(city.lat, city.lon);
   const style = CITY_STYLES[biome];
   const s = (seed ^ hashText(city.name)) >>> 0;
-  const field = buildCity(s, style);
+  const field = buildCity(s, style, district);
   const rand = mulberry32(s + 7);
   const centre = field.alienStart;
   const units: Unit[] = ROLES.map((r, i) => {
@@ -251,6 +252,7 @@ export function startPrologue(city: City, seed: number): Prologue {
       side: "human",
       name: `${FIRST[Math.floor(rand() * FIRST.length)]} ${LAST[Math.floor(rand() * LAST.length)]}`,
       role: r.role,
+      worn: r.armour,
       profile,
       stats,
       x: p.x,
@@ -275,6 +277,7 @@ export function startPrologue(city: City, seed: number): Prologue {
   units.push(alienUnit(99, "Hunter", HUNTER, a, facingTo(a, field.humanStart[0]), WEAPONS.plasmaPistol, mind));
   // It knows roughly where you went to ground.
   const battle = new Battle(field.map, units, s, field.humanStart[0]);
+  battle.addRescue(field.humanStart[0]);
   return { city, biome, style, battle, lights: field.lights, seed, light: "night", clock: "02:10" };
 }
 
@@ -325,7 +328,7 @@ export function startAmbush(
   const biome = biomeAt(city.lat, city.lon);
   const style = CITY_STYLES[biome];
   const s = (seed ^ hashText(city.name + place)) >>> 0;
-  const field = buildCity(s, style);
+  const field = buildCity(s, style, districtFor(sighting?.place ?? place, s));
   const rand = mulberry32(s + 11);
   const centre = field.alienStart;
   const units: Unit[] = team.slice(0, field.humanStart.length).map((m, i) => {
@@ -338,6 +341,7 @@ export function startAmbush(
       side: "human",
       name: m.name,
       role: m.role,
+      worn: m.kit ? m.kit.armour : kit?.armour ?? null,
       gender: m.gender ?? genderFor(m.name),
       stats: { ...m.stats, armour: m.stats.armour + (carried?.armour ?? 0) },
       x: p.x,
@@ -371,6 +375,7 @@ export function startAmbush(
   });
   const many = force.squad.members.length > 1;
   const battle = new Battle(field.map, units, s, field.humanStart[0], light);
+  battle.addRescue(field.humanStart[0]);
   const names = units.filter((u) => u.side === "human").map((u) => u.name);
   const who = names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
   const mission: Mission = {

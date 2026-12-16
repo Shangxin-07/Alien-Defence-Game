@@ -1,3 +1,4 @@
+import type { District } from "./district";
 import { DIAGONAL_TU, DOOR_TU, LIFT_TU, STAIRS_TU, STEP_TU } from "./rules";
 
 /**
@@ -91,6 +92,8 @@ const EYE = 0.5;
  * Tile indexes run along rows, then down the map, then up through the levels.
  */
 export class TacMap {
+  responseVehicle?: number;
+  district: District = "homes";
   readonly ground: Ground[];
   readonly thing: Thing[];
   readonly look: (CoverLook | null)[];
@@ -143,6 +146,8 @@ export class TacMap {
     this.ground.forEach((g, i) => (m.ground[i] = g));
     this.thing.forEach((t, i) => (m.thing[i] = t));
     this.look.forEach((l, i) => (m.look[i] = l));
+    m.district = this.district;
+    m.responseVehicle = this.responseVehicle;
     m.lit.set(this.lit);
     m.building.set(this.building);
     m.wear.set(this.wear);

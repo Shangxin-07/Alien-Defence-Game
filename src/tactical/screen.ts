@@ -1,3 +1,4 @@
+import { District, DISTRICTS } from "./district";
 import { arrivalIntel, budgetColor } from "./intel";
 import { bearing, Soundscape } from "./sound";
 import { weather } from "./atmosphere";
@@ -42,6 +43,7 @@ export interface CombatResult {
 /** What the combat screen needs from the game around it. */
 export interface CombatHost {
   prologue: Prologue;
+  changeDistrict?(district: District): void;
   /** The player read the results and wants to carry on. */
   finish(result: CombatResult): void;
   /** Same night again, a different city. */
@@ -178,9 +180,55 @@ function showLevel(z: number) {
   preview();
 }
 
+let reportIndex = 0;
+const reports: Point[] = [];
+function evacReadout(b: Battle) {
+  const people = b.rescue?.people ?? [];
+  const safe = people.filter(c => c.status === "safe").length;
+  const moving = people.filter(c => c.status === "guided").length;
+  return `Evacuated ${safe}/${people.length}${moving ? " · " + moving + " en route" : ""}`;
+}
+
+function refreshEvac(b: Battle) {
+  const button = $("evacSite") as HTMLButtonElement;
+  const people = b.rescue?.people ?? [];
+  button.hidden = !people.length;
+  const complete = people.every(c => c.status === "safe");
+  button.textContent = (complete ? "✓ " : "◇ ") + evacReadout(b);
+  button.classList.toggle("complete", complete);
+}
+
+$("evacSite").addEventListener("click", () => {
+  if (!battle?.rescue || busy()) return;
+  const site = battle.rescue;
+  const stops = site.people.flatMap((c,i) => c.status === "safe" ? [] : [{
+    p: c.status === "guided" || battle!.visible[battle!.map.idx(c.x,c.y,lvl(c))] ? c : reports[i],
+    text: c.status === "guided" ? "On the way to pickup" : c.injured ? "Injured civilian · face the diamond and move alongside" : "Civilian report · search nearby",
+  }]);
+  stops.push({ p: site.pickup, text: "Pickup point · civilians return here" });
+  const stop = stops[reportIndex++ % stops.length];
+  showLevel(lvl(stop.p));
+  const w = view.world(stop.p);
+  cam.lookAt(w.x,w.z);
+  view.markReport(stop.p);
+  toast(stop.text);
+});
+
+function districtBrief(p: Prologue) {
+  const district = DISTRICTS[p.battle.map.district];
+  const options = Object.entries(DISTRICTS).map(([id,d]) =>
+    `<option value="${id}" ${id === p.battle.map.district ? "selected" : ""}>${d.name}</option>`).join("");
+  const area = !p.mission && host?.changeDistrict
+    ? `<label>District <select id="districtChoice">${options}</select></label>`
+    : `<b>${district.name}</b>`;
+  return `<p>${area} · ${district.brief}</p>
+    <p><b>Optional rescue</b> · Move next to an amber diamond to help. Civilians return to the turquoise pickup marker each round. Select Evacuated to cycle reports. A victory secures everyone already on the way.</p>`;
+}
+
 /** The level name, and which way there are aliens in view that this level hides. */
 function refreshLevels() {
   if (!battle) return;
+  refreshEvac(battle);
   const z = view.level;
   ($("lvDown") as HTMLButtonElement).disabled = z <= battle.map.bottom;
   ($("lvUp") as HTMLButtonElement).disabled = z >= battle.map.top;
@@ -293,6 +341,9 @@ function preview() {
     if (own && own.side === "human") return hint(`<b>${escape(own.name)}</b> <span class="dim">${escape(own.role)}</span>`);
     if (!reach) return hint(defaultHint());
     const i = battle.map.idx(hover.x, hover.y, lvl(hover));
+    const civilian = battle.rescue?.people.find(c => c.status !== "safe" && samePoint(c,hover!) && (c.status === "guided" || battle!.visible[i]));
+    if (civilian) return hint(civilian.status === "guided" ? "Civilian heading to pickup." :
+      `<b>${civilian.injured ? "Injured civilian" : "Civilian"}</b> · Move beside them to help.`);
     const c = reach.cost[i];
     const last = intelOn() && battle.aliens.some(a => {
       const p = battle!.lastSeen.get(a.id);
@@ -358,7 +409,9 @@ function structure(i: number, breach?: number): string {
   const left = hpLeft(battle!.map, i)!;
   const note = breach === undefined ? "" : breach < m.tough ? ` <span class="bad">too tough for this gun</span>` : ` <span class="dim">can break it</span>`;
   const kind = furnitureAt(battle!.map, i);
-  const name = kind ? kind.charAt(0).toUpperCase() + kind.slice(1) : m.name;
+  const car = battle!.map.vehicle(i);
+  const name = car && car[0] === battle!.map.responseVehicle && battle!.map.look[i] === "car"
+    ? "Ambulance" : kind ? kind.charAt(0).toUpperCase() + kind.slice(1) : m.name;
   return `<b>${name}</b> ${left}/${m.hp} <span class="dim">${TOUGH_NAMES[m.tough]}</span>${note}`;
 }
 
@@ -542,6 +595,7 @@ function apply(e: BattleEvent): number {
       return 0;
     case "wreck": {
       if (e.broke) sound?.effect(e.was === "Window" ? "glass" : "collapse", pan(e.at, !e.seen));
+      if (e.seen) view.notice(e.at);
       view.wreck(e);
       if (e.broke || e.amount) view.fog(b);
       if (!e.seen) return 0;
@@ -550,6 +604,7 @@ function apply(e: BattleEvent): number {
     }
     case "shot": {
       sound?.effect(e.plasma ? "pulse" : "impact", pan(e.from, !e.seen));
+      view.notice(e.to);
       view.tracer(e.from, e.to, e.plasma, !e.seen);
       if (e.seen) view.setVisible(e.unit, true);
       return 0.42;
@@ -564,6 +619,9 @@ function apply(e: BattleEvent): number {
       if (e.dead || e.out) view.pose(u);
       return 0.35;
     }
+    case "civilian":
+      view.civilianStep(e);
+      return e.visible ? .15 : 0;
     case "say":
       log(e.text, e.tone);
       return 0;
@@ -946,6 +1004,7 @@ function brief(p: Prologue) {
       m.title,
       `${m.intro.map((t) => `<p>${escape(t)}</p>`).join("")}
        <p class="dim">${escape(lightRead(p.light))}</p>
+       ${districtBrief(p)}
        ${m.reads?.length ? `<h2>What we can tell</h2><ul class="reads">${m.reads.map((r) => `<li>${escape(r)}</li>`).join("")}</ul>` : ""}
        <ul class="squadlist">${team.join("")}</ul>
        <p class="dim">Fleeing from the battlefield keeps half of what you found. Anyone who falls here is gone for good.${p.battle.humanLeader !== null ? " Lose whoever leads (★) and the rest are shaken for a while." : ""}</p>`,
@@ -957,9 +1016,10 @@ function brief(p: Prologue) {
   modal(
     `Prologue: ${p.city.name}`,
     `<p>${escape(briefing(p))}</p>
-     <p>Something came down in the junction three hours ago. The police cordon is gone, and so is most of the street.
+     <p>Something came down near the junction three hours ago. The police cordon is gone.
      Four of you are left, hiding in a building on the corner. It's been hunting you all night, and it's getting closer.</p>
-     <p>Nobody is coming. Turn the tables: kill it, or knock it out with the baton and take it alive, and take whatever it's carrying.</p>
+     ${districtBrief(p)}
+     <p>Turn the tables: kill it, or knock it out with the baton and take it alive, and take whatever it's carrying.</p>
      <ul class="squadlist">${squad.join("")}</ul>
      <details class="howto"><summary>How it plays</summary>
        <ul>
@@ -1008,6 +1068,7 @@ function results(o: Outcome) {
   const commanderDown = b.aliens.some((a) => a.mind?.rank === "leader" && !conscious(a));
   const result: CombatResult = { outcome: o, recovered, survivors: survivors.length, turns: b.turn, people, fallen, tally: { ...b.tally }, commanderDown };
   const won = o === "captured" || o === "killed";
+  const rescueLine = b.rescue ? `<p><b>${evacReadout(b)}</b> · Optional rescue</p>` : "";
   const lookBack = rewindable() ? [{ label: "Look back", run: () => openTimeline() }] : [];
   const roll = b.humans
     .map((u) => {
@@ -1018,7 +1079,7 @@ function results(o: Outcome) {
   if (m) {
     modal(
       t.title,
-      `<p>${t.text}</p>
+      `<p>${t.text}</p>${rescueLine}
        ${recovered.length ? `<h2>Recovered</h2><ul class="spoillist">${tally(recovered).map((r) => `<li>${r}</li>`).join("")}</ul>` : ""}
        ${lost.length ? `<p class="dim">Left behind in the confusion: ${tally(lost).join(", ").toLowerCase()}. Autoplay doesn't search the dead the way you would.</p>` : ""}
        <h2>The team</h2><ul class="squadlist">${roll}</ul>
@@ -1029,7 +1090,7 @@ function results(o: Outcome) {
   }
   modal(
     t.title,
-    `<p>${t.text}</p>
+    `<p>${t.text}</p>${rescueLine}
      ${recovered.length ? `<h2>Recovered</h2><ul class="spoillist">${recovered.map((r) => `<li>${r}</li>`).join("")}</ul>` : ""}
      <h2>Survivors</h2><ul class="squadlist">${roll}</ul>
      <p class="dim">${won ? "This is where the war starts. Choose a city for your first base: whoever made it out moves in and goes to work." : "The war starts anyway, without anything to show for tonight."}</p>`,
@@ -1474,6 +1535,9 @@ export function openCombat(h: CombatHost): void {
   savedActions.clear();
   host = h;
   battle = h.prologue.battle;
+  reportIndex = 0;
+  reports.length = 0;
+  for (const c of battle.rescue?.people ?? []) reports.push({ x: c.x, y: c.y, z: lvl(c) });
   faces = assignFaces(battle.humans);
   met.clear();
   hideContact();
@@ -1493,7 +1557,7 @@ export function openCombat(h: CombatHost): void {
   $("autoBox").hidden = !h.prologue.mission;
   refreshAuto();
   $("combatLog").replaceChildren();
-  $("missionPlace").textContent = `${h.prologue.city.name} · ${h.prologue.light}, ${h.prologue.clock}`;
+  $("missionPlace").textContent = `${h.prologue.city.name} · ${DISTRICTS[battle.map.district].name} · ${h.prologue.light}, ${h.prologue.clock}`;
   const several = battle.aliens.length > 1;
   $("missionName").textContent = h.prologue.mission?.title.split(":")[0] ?? "Prologue";
   $("objectiveMain").textContent = several ? "Kill them, or stun them to take them alive." : "Kill the alien, or stun it with the baton to take it alive.";
@@ -1520,6 +1584,8 @@ export function openCombat(h: CombatHost): void {
   const many = battle.aliens.length > 1;
   log(h.prologue.mission ? (many ? "They've heard you. Find them before they find you." : "It's heard you. Find it before it finds you.") : "Stay quiet. It's out there.", "bad");
   brief(h.prologue);
+  const choice = document.getElementById("districtChoice") as HTMLSelectElement | null;
+  choice?.addEventListener("change", () => h.changeDistrict?.(choice.value as District));
 }
 
 export function closeCombat(): void {

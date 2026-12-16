@@ -68,10 +68,11 @@ interface Built {
  * A city crossroads: two main roads with pavements, four blocks around them filled with
  * buildings, alleys, car parks and parks. Deterministic for a seed.
  */
-export function buildCity(seed: number, style: CityStyle): CityBattlefield {
+export function buildCity(seed: number, style: CityStyle, district: TacMap["district"] = "homes"): CityBattlefield {
   const rand = mulberry32(seed);
   const pick = <T>(xs: T[]) => xs[Math.floor(rand() * xs.length)];
   const map = new TacMap(CITY_SIZE, CITY_SIZE, CITY_LEVELS, CITY_BOTTOM);
+  map.district = district;
   const N = CITY_SIZE;
   let nextBuilding = 0;
 
@@ -158,7 +159,8 @@ export function buildCity(seed: number, style: CityStyle): CityBattlefield {
   function building(r: Rect, doorsTo: ("n" | "s" | "e" | "w")[], kind: BuildingKind) {
     const id = nextBuilding++;
     shell(r, id, 0, rand() < 0.45);
-    rooms(r, 0);
+    const hall = district === "market" || district === "works" || district === "hospital";
+    if (!hall || kind === "kiosk") rooms(r, 0);
     // Doors on the sides facing streets, roughly in the middle, never opening onto an inside wall.
     for (const side of doorsTo) {
       const along = side === "n" || side === "s";
@@ -178,7 +180,16 @@ export function buildCity(seed: number, style: CityStyle): CityBattlefield {
         break;
       }
     }
-    furnish(r, 0);
+    if (hall && kind !== "kiosk") {
+      const spacing = district === "works" ? 4 : 3;
+      for (let x = r.x + 2; x < r.x + r.w - 2; x += spacing) {
+        for (let y = r.y + 2; y < r.y + r.h - 2; y++) {
+          const row = y - r.y;
+          if (row % (district === "market" ? 4 : 2) === 1 || row === (r.h >> 1)) continue;
+          set(x, y, undefined, "cover", district === "hospital" ? "bench" : "crate");
+        }
+      }
+    } else furnish(r, 0);
     buildings.push(r);
     built.push({ r, id, kind });
   }
@@ -189,8 +200,8 @@ export function buildCity(seed: number, style: CityStyle): CityBattlefield {
    */
   function raise(b: Built) {
     const { r, id, kind } = b;
-    const storeys = kind === "block" ? 3 : kind === "pair" ? (rand() < 0.5 ? 3 : 2) : kind === "office" ? (rand() < 0.5 ? 2 : 1) : 1;
-    const cellar = kind === "block" || (kind === "pair" && rand() < 0.4) || (kind === "office" && rand() < 0.3);
+    const storeys = district === "rural" ? 1 : kind === "block" ? 3 : kind === "pair" ? (rand() < 0.5 ? 3 : 2) : kind === "office" ? (rand() < 0.5 ? 2 : 1) : 1;
+    const cellar = district === "rural" ? false : kind === "block" || (kind === "pair" && rand() < 0.4) || (kind === "office" && rand() < 0.3);
     const top = Math.min(map.top, storeys - 1);
     for (let z = 1; z <= top; z++) {
       shell(r, id, z, rand() < 0.45);
@@ -277,11 +288,16 @@ export function buildCity(seed: number, style: CityStyle): CityBattlefield {
   // The survivors hide in a building, so their block is never the park.
   if (kinds[0] === "park") [kinds[0], kinds[1]] = [kinds[1], kinds[0]];
 
+  // Always start inside the landmark when the mission calls for a public building.
+  const first = district === "rural" || district === "homes" ? "pair" : district === "crash" ? kinds[0] : "block";
+  const swap = kinds.indexOf(first);
+  [kinds[0], kinds[swap]] = [kinds[swap], kinds[0]];
   quadrants.forEach((q, qi) => {
     const kind = kinds[qi];
     const face = sidesFacingRoad(q);
     // A one-tile yard strip between the block and the pavement.
-    const inner: Rect = { x: q.x + 1, y: q.y + 1, w: q.w - 2, h: q.h - 2 };
+    const inset = district === "rural" && kind === "block" ? 3 : 1;
+    const inner: Rect = { x: q.x + inset, y: q.y + inset, w: q.w - 2*inset, h: q.h - 2*inset };
     if (kind === "block") {
       building(inner, [...face, pick(["n", "s", "e", "w"] as const)], "block");
     } else if (kind === "pair") {
@@ -307,6 +323,11 @@ export function buildCity(seed: number, style: CityStyle): CityBattlefield {
           const path = x === inner.x + (inner.w >> 1) || y === inner.y + (inner.h >> 1);
           set(x, y, path ? "pavement" : "verge");
           if (path) continue;
+          if (district === "rural") {
+            if ((x - inner.x) % 3 === 0 && (y-inner.y) % 4 !== 0) set(x,y,undefined,"cover","planter");
+            else if ((x-inner.x) % 5 === 1 && (y-inner.y) % 5 === 2) set(x,y,undefined,"cover","crate");
+            continue;
+          }
           const r = rand();
           if (r < style.trees * 2 + 0.06) set(x, y, undefined, "tree");
           else if (r < style.trees * 2 + 0.1) set(x, y, undefined, "cover", pick<CoverLook>(["bench", "planter"]));
@@ -352,6 +373,11 @@ export function buildCity(seed: number, style: CityStyle): CityBattlefield {
       if (rand() < 0.15 && map.thingAt(x, y) === "none") set(x, y, undefined, "cover", "wreck");
     }
   }
+  if (district === "crash") {
+    for (const [dx,dy] of [[-2,0],[-1,0],[0,0],[1,0],[1,1],[0,-1],[2,2],[-2,-1]]) {
+      set(crater.x+dx, crater.y+dy, "rubble", "cover", "crate");
+    }
+  }
   // Police barriers abandoned at the junction.
   for (let k = 0; k < 4; k++) {
     const x = ROAD_A + 1 + Math.floor(rand() * 4);
@@ -392,6 +418,7 @@ export function buildCity(seed: number, style: CityStyle): CityBattlefield {
   map.look[map.idx(junction.x, junction.y)] = null;
   parkVehicles(map, lights);
   connect(map, junction);
+  map.responseVehicle = [...map.vehicles.keys()].find(i => map.vehicle(i)?.[0] === i && map.look[i] === "car");
 
   // The survivors hide in the first building of the first block; the alien starts across the junction.
   const home = buildings.find((b) => b.x < ROAD_A && b.y < ROAD_A) ?? buildings[0];

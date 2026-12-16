@@ -36,10 +36,11 @@ import type { BiomeId } from "../geoscape/biomes";
 import { Debris } from "./debris";
 import { materialAt } from "./terrain";
 import { Motion } from "./motion";
-import { doorway, wallPanel, figure, furniture, furnitureAt, streetDetail, storefront, streetProp } from "./models";
+import { DISTRICTS } from "./district";
+import { soldierHead, bystander, clinicSign, doorway, wallPanel, figure, furniture, furnitureAt, streetDetail, storefront, streetProp } from "./models";
 import { Battle, BattleEvent, Unit, conscious } from "./battle";
 import { CityStyle } from "./cityMap";
-import { CoverLook, Point, TacMap, lvl } from "./map";
+import { CoverLook, Point, TacMap, facingTo, lvl } from "./map";
 import { Daylight, HUMAN_FOV } from "./rules";
 
 /** Sky and sun for each light: hemisphere sky and ground colours, the main light, and where it shines from. */
@@ -104,6 +105,12 @@ export class TacticalView {
     new MeshBasicMaterial({ color: 0xffc75b, transparent: true, opacity: .57, depthWrite: false }),
   );
   /** Where each alien was last seen, while it's out of sight. */
+  private readonly civilians: { g: Group; motion: Motion; from: Vector3; target: Vector3; p: Point; t: number; shown: boolean }[] = [];
+  private reportTime = 0;
+  private readonly report = new Mesh(new RingGeometry(.46,.53,4).rotateX(-Math.PI/2), new MeshBasicMaterial({
+    color: 0xffca63, transparent: true, depthTest: false, depthWrite: false,
+  }));
+  private readonly pickup = new Mesh(new RingGeometry(.55,.62,4).rotateX(-Math.PI/2), new MeshBasicMaterial({ color: 0x68f9e6 }));
   private readonly ghosts = new Map<number, Mesh>();
   private readonly destination: Mesh<RingGeometry, MeshBasicMaterial>;
   private readonly marks: InstancedMesh;
@@ -121,6 +128,8 @@ export class TacticalView {
   private readonly sun = new DirectionalLight(0xb8c8ff, 1.1);
   private readonly impact = new PointLight(0xffbc6c, 0, 4);
   private readonly street = new SpotLight(0xffc581, 0, 5, 1.02, .7);
+  private readonly signals: Sprite[] = [];
+  private readonly lampCorners: Vector3[] = [];
   private readonly posts: { pos: Vector3; bulb: SpriteMaterial }[] = [];
   private readonly beacons: { tile: number; glow: Sprite }[] = [];
   private fogLevels = FOG;
@@ -143,7 +152,10 @@ export class TacticalView {
     this.selRing.position.y = 0.07;
     this.selRing.visible = false;
     this.arc.visible = false;
-    this.root.add(this.selRing, this.arc);
+    this.pickup.visible = false;
+    this.report.visible = false;
+    this.report.renderOrder = 6;
+    this.root.add(this.selRing, this.arc, this.pickup, this.report);
 
     const sq = new CircleGeometry(.112, 16);
     sq.rotateX(-Math.PI / 2);
@@ -193,6 +205,8 @@ export class TacticalView {
     if (!this.map) return;
     this.viewZ = Math.max(this.map.bottom, Math.min(this.map.top, z));
     if (this.grid.visible) this.showGrid(true);
+    if (this.civilians.length) this.pickup.visible = this.inSight(this.pickup.position, 0);
+    for (const c of this.civilians) c.g.visible = c.shown && this.inSight(c.target, lvl(c.p));
     this.levels.forEach((g, k) => (g.visible = k + this.map.bottom <= this.viewZ));
     for (const v of this.units.values()) v.g.visible = v.shown && this.inSight(v.g.position, v.z);
   }
@@ -226,7 +240,8 @@ export class TacticalView {
     const lens = this.sun.shadow.camera;
     Object.assign(lens, { left: -radius, right: radius, top: radius, bottom: -radius, far: radius * 4 });
     lens.updateProjectionMatrix();
-    this.posts.length = this.beacons.length = 0;
+    this.signals.length = 0;
+    this.lampCorners.length = this.posts.length = this.beacons.length = 0;
     this.street.intensity = 0;
     // By day the street lights are off and nobody has a lamp on.
     const dark = light !== "day";
@@ -251,12 +266,14 @@ export class TacticalView {
     // The street level already disposed the attached lamps.
     this.lights.clear();
 
+    const district = DISTRICTS[map.district];
+    const masonry = new Color(style.wall).lerp(new Color(district.wall), .67);
     const n = map.plane * map.levels;
     const ground: Record<string, Color> = {
       road: new Color(style.road),
       pavement: new Color(style.pavement),
       verge: new Color(style.verge),
-      floor: new Color(style.floor),
+      floor: new Color(style.floor).lerp(new Color(district.floor), .49),
       rubble: new Color(style.road).lerp(new Color("#5a4a3a"), 0.5),
       yard: new Color(style.road).lerp(new Color(style.pavement), 0.5),
       roof: new Color(style.wall).lerp(new Color("#3a3a3a"), 0.55),
@@ -329,7 +346,8 @@ export class TacticalView {
       add("floor", () => tile, -0.05, i, c);
     }
 
-    const wall = new Color(style.wall);
+    const response = map.responseVehicle;
+    const wall = masonry;
     const glass = new Color("#64b6cd");
     const joins = (i: number) => {
       const {x, y, z} = map.at(i);
@@ -361,14 +379,16 @@ export class TacticalView {
         if (map.linked(p.x, p.y, p.z!, 1) || map.linked(p.x, p.y, p.z!, -1)) add("liftframe", () => new BoxGeometry(0.94, WALL_H, 0.06), WALL_H / 2, i, metal.clone().multiplyScalar(0.7));
       } else if (t === "wall") {
         const mask = joins(i);
-        add("wall-" + mask, () => wallPanel(style.wall, WALL_H, mask), 0, i, new Color().multiplyScalar(.88 + (i % 3) * .06));
+        add("wall-" + mask, () => wallPanel("#" + masonry.getHexString(), WALL_H, mask), 0, i, new Color().multiplyScalar(.88 + (i % 3) * .06));
       } else if (t === "window" || t === "frame") {
         const { x, y, z = 0 } = map.at(i);
         const upright = uprightAt(i);
         if (z === 0 && t === "window") {
           const quarter = [[0, 1], [1, 0], [0, -1], [-1, 0]].findIndex(([dx, dy]) =>
             ["pavement", "yard", "road", "verge"].includes(map.groundAt(x + dx, y + dy, 0)));
-          if (quarter >= 0) {
+          if (quarter >= 0 && map.district === "hospital") {
+            add("clinic" + quarter, () => clinicSign(quarter), 0, i, new Color());
+          } else if (quarter >= 0 && (map.district === "market" || map.district === "crash")) {
             const teal = map.building[i] % 2 === 0;
             add("awning" + quarter + teal, () => storefront(teal, quarter), 0, i, new Color());
           }
@@ -410,8 +430,9 @@ export class TacticalView {
         const vehicle = map.vehicle(i);
         if (vehicle && vehicle[0] !== i) continue;
         const c = COVER[look];
-        const paint = look === "car" ? CAR_PAINT[i % CAR_PAINT.length] : c.color;
-        add(look + paint, () => streetProp(look, paint, c.s, c.h), 0, i, new Color());
+        const ambulance = i === response;
+        const paint = ambulance ? "#e8eae2" : look === "car" ? CAR_PAINT[i % CAR_PAINT.length] : c.color;
+        add(look + paint, () => streetProp(look, paint, c.s, c.h, ambulance), 0, i, new Color());
       }
     }
     for (let z = map.bottom; z <= map.top; z++) {
@@ -436,6 +457,25 @@ export class TacticalView {
           turned = end.y - p.y === 2;
           pos.x += (end.x - p.x) / 2;
           pos.z += (end.y - p.y) / 2;
+          if (dark && map.look[i] === "car") {
+            if (i === response) {
+              const beacon = new Sprite(new SpriteMaterial({map: falloff, color: 0x56acff, blending: AdditiveBlending, depthWrite: false}));
+              beacon.position.copy(pos);
+              beacon.position.y += 1.705;
+              beacon.scale.setScalar(1.65);
+              this.signals.push(beacon);
+              this.lights.add(beacon);
+            }
+            if (i === response || i % 3 === 0) {
+              const beam = new Mesh(new PlaneGeometry(2.45,3.2).rotateX(-Math.PI/2),
+                new MeshBasicMaterial({ map: falloff, color: 0xffde96, opacity: .42, transparent: true, blending: AdditiveBlending, depthWrite:false }));
+              beam.position.copy(pos);
+              beam.position.y += .026;
+              if (turned) beam.position.z -= 2.1;
+              else { beam.position.x += 2.1; beam.rotation.y = Math.PI / 2; }
+              this.lights.add(beam);
+            }
+          }
         } else if (mesh.name === "door" || mesh.name === "jamb") turned = uprightAt(i);
         else if (mesh.name.startsWith("parapet")) {
           const edge = (dx: number) => map.groundAt(p.x + dx, p.y, p.z) === "air";
@@ -447,7 +487,7 @@ export class TacticalView {
         this.tmp.makeRotationY(turned ? Math.PI / 2 : 0).setPosition(pos);
         if (mesh.name === "door" && map.thing[i] === "open") this.swingDoor(this.tmp);
         mesh.setMatrixAt(k, this.tmp);
-        if (/^(wall|door|jamb|sill|ledge|header|glass|litGlass|lintel|mullion|shard|awning)/.test(mesh.name)) {
+        if (/^(wall|door|jamb|sill|ledge|header|glass|litGlass|lintel|mullion|shard|awning|clinic)/.test(mesh.name)) {
           const parts = this.wallTiles.get(i) ?? [];
           parts.push({ mesh, index: k, full: this.tmp.clone() });
           this.wallTiles.set(i, parts);
@@ -492,6 +532,11 @@ export class TacticalView {
     for (const l of lamps) {
       const g = new Group();
       this.world(l, 0, g.position);
+      // Both main roads run through the centre. Use the inward kerb corner.
+      g.name = "streetlamp";
+      g.position.x += l.x < map.w / 2 ? .5 : -.5;
+      g.position.z += l.y < map.h / 2 ? .5 : -.5;
+      this.lampCorners.push(g.position);
       const p = new Mesh(post, postMat);
       p.position.y = 1.55;
       const h = new Mesh(head, dark ? headMat : postMat);
@@ -608,7 +653,13 @@ export class TacticalView {
     const body = new Group();
     body.position.y = -.565;
     motion.torso.add(body);
-    const sculpt = new Mesh(figure(race, color, u.role === "Paramedic"),
+    const medic = u.role === "Paramedic";
+    if (!alien) {
+      const head = new Mesh(soldierHead(u.name,medic), new MeshLambertMaterial({ vertexColors: true }));
+      head.name = "head";
+      motion.neck.add(head);
+    }
+    const sculpt = new Mesh(figure(race, color, medic, u),
       new MeshLambertMaterial({ vertexColors: true, emissive: alien ? 0x160911 : 0x0b0f17 }));
     body.add(sculpt);
     if (alien) {
@@ -653,6 +704,69 @@ export class TacticalView {
     this.pose(u, true);
   }
 
+  markReport(p: Point) {
+    this.world(p, .12, this.report.position);
+    this.reportTime = 4;
+    this.report.visible = true;
+    this.report.material.opacity = 1;
+    this.report.name = "civilian-report";
+  }
+
+  private syncCivilians(b: Battle) {
+    const site = b.rescue;
+    if (!site) return;
+    this.world(site.pickup, .093, this.pickup.position);
+    this.pickup.visible = this.inSight(this.pickup.position, 0);
+    site.people.forEach((c,index) => {
+      const pos = this.world(c);
+      if (!this.civilians[index]) {
+        const g = new Group(), motion = new Motion(null, index * 3.5);
+        const mesh = new Mesh(bystander(index), new MeshLambertMaterial({ vertexColors: true }));
+        mesh.position.y = -.565;
+        motion.torso.add(mesh);
+        motion.root.scale.setScalar(.91);
+        motion.root.traverse(o => { if (o instanceof Mesh) o.castShadow = true; });
+        const marker = new Mesh(new RingGeometry(.124,.198,4), new MeshBasicMaterial({ color: 0xffca63 }));
+        marker.name = "survivor";
+        marker.position.y = 1.44;
+        if (c.injured) {
+          for (const a of [0, Math.PI / 2]) {
+            const cross = new Mesh(new BoxGeometry(.155,.046,.025), new MeshBasicMaterial({ color: 0xffefe1 }));
+            cross.rotation.z = a;
+            marker.add(cross);
+          }
+        }
+        g.add(motion.root, marker);
+        this.root.add(g);
+        this.civilians.push({g, motion, from: pos.clone(), target: pos.clone(), p: c, shown: false, t: 1});
+      }
+      const v = this.civilians[index];
+      v.p = { ...c };
+      v.g.position.copy(pos);
+      v.target.copy(pos);
+      v.t = 1;
+      v.motion.condition(c.injured ? .5 : 1, 25, c.injured);
+      v.motion.stance(c.status === "sheltering", false, true);
+      const marker = v.g.getObjectByName("survivor") as Mesh<RingGeometry, MeshBasicMaterial>;
+      marker.material.color.set(c.status === "guided" ? 0x68f9e6 : 0xffca63);
+      v.shown = c.status !== "safe" && (c.status === "guided" || !!b.visible[b.map.idx(c.x,c.y,lvl(c))]);
+      v.g.visible = v.shown && this.inSight(pos,lvl(c));
+    });
+  }
+
+  civilianStep(e: Extract<BattleEvent, { kind: "civilian" }>) {
+    const v = this.civilians[e.index];
+    if (!v) return;
+    v.from.copy(v.g.position);
+    this.world(e.to, 0, v.target);
+    v.t = 0;
+    v.g.rotation.y = -facingTo(v.p, e.to) * Math.PI / 4;
+    v.p = e.to;
+    v.shown = e.visible && !e.safe;
+    v.g.visible = v.shown && this.inSight(v.target,lvl(e.to));
+    v.motion.stance(false, false);
+  }
+
   clearUnits(): void {
     const release = (group: Object3D) => {
       this.root.remove(group);
@@ -666,6 +780,10 @@ export class TacticalView {
     };
     for (const v of this.units.values()) release(v.g);
     for (const g of this.ghosts.values()) release(g);
+    for (const v of this.civilians.splice(0)) release(v.g);
+    this.pickup.visible = false;
+    this.reportTime = 0;
+    this.report.visible = false;
     this.units.clear();
     this.ghosts.clear();
   }
@@ -675,6 +793,7 @@ export class TacticalView {
     const v = this.units.get(u.id);
     if (!v) return;
     v.g.rotation.y = -(u.facing * Math.PI) / 4;
+    if (u.side === "human") v.motion.condition(u.health/u.stats.health, u.morale, u.wounds > 0);
     v.motion.stance(!!u.kneeling, !conscious(u), instant);
     v.g.getObjectByName("facing")!.visible = conscious(u);
   }
@@ -708,6 +827,7 @@ export class TacticalView {
 
   /** Snaps every unit to the battle state. */
   sync(b: Battle): void {
+    this.syncCivilians(b);
     for (const u of b.units) {
       const v = this.units.get(u.id);
       if (!v) continue;
@@ -825,6 +945,19 @@ export class TacticalView {
 
   // ---------- Effects ----------
 
+  notice(at: Point) {
+    if (this.air?.still) return;
+    const w = this.world(at);
+    for (const {g, motion, z} of this.units.values()) {
+      if (z !== lvl(at) || !g.visible || motion.down || !motion.neck.children.length) continue;
+      const dx = w.x-g.position.x, dz = w.z-g.position.z;
+      const distance = Math.hypot(dx,dz);
+      if (distance < .5 || distance > 7) continue;
+      const yaw = Math.atan2(-dx,-dz) - g.rotation.y;
+      motion.lookToward(Math.atan2(Math.sin(yaw),Math.cos(yaw)));
+    }
+  }
+
   tracer(from: Point, to: Point, plasma: boolean, hidden: boolean): void {
     const a = this.world(from, 0.9);
     const b = this.world(to, 0.7);
@@ -884,7 +1017,26 @@ export class TacticalView {
     this.lowered = next;
   }
 
+  private placeStep(out: Vector3, from: Vector3, to: Vector3, t: number): void {
+    out.lerpVectors(from, to, t);
+    if (t >= 1 || from.y !== 0 || to.y !== 0) return;
+    const dx = to.x - from.x, dz = to.z - from.z;
+    if (Math.abs(dx) < .8 || Math.abs(dz) < .8) return;
+    // A diagonal crosses the shared corner. Bow the stride around the post.
+    const x = (from.x + to.x) / 2, z = (from.z + to.z) / 2;
+    if (!this.lampCorners.some(p => Math.abs(p.x - x) < .1 && Math.abs(p.z - z) < .1)) return;
+    const bend = 1.32 * t * (1 - t);
+    out.x += Math.sign(dz) * bend;
+    out.z -= Math.sign(dx) * bend;
+  }
+
   update(dt: number, camera: Vector3, speed = 1, focus = camera): void {
+    if (this.reportTime > 0) {
+      this.reportTime = Math.max(0,this.reportTime - dt);
+      this.report.visible = this.reportTime > 0 && Math.round(this.report.position.y / LEVEL_Y) === this.viewZ;
+      this.report.material.opacity = Math.min(1,this.reportTime);
+      this.report.scale.setScalar(this.air?.still ? 1 : 1.08 + .16*Math.sin(5*this.reportTime));
+    }
     this.impact.intensity = Math.max(0, this.impact.intensity - dt * 48);
     // Limit shadow rendering to the sun and the streetlight closest to the camera focus.
     const near = this.posts.reduce<typeof this.posts[number] | undefined>((best, post) =>
@@ -895,13 +1047,20 @@ export class TacticalView {
       this.street.position.y += 3.11;
       this.street.intensity = 25 * near.bulb.opacity;
     } else this.street.intensity = 0;
+    for (const s of this.signals) s.material.opacity = this.air?.still ? .6 : .55 + .39 * Math.sin((this.air?.elapsed ?? 0) * 4.2);
     for (const { glow } of this.beacons) glow.material.opacity = this.air?.still ? .7 : .65 + .26 * Math.sin((this.air?.elapsed ?? 0) * 4);
     this.cutaway(camera);
+    for (const v of this.civilians) {
+      v.t = Math.min(1, v.t + dt * speed / .14);
+      this.placeStep(v.g.position, v.from, v.target, v.t);
+      v.motion.update(dt * speed,v.t);
+      v.g.getObjectByName("survivor")!.lookAt(camera);
+    }
     if (this.viewZ >= 0) this.air?.update(dt);
     for (const v of this.units.values()) {
       if (v.t < 1) {
         v.t = Math.min(1, v.t + dt * speed / .14);
-        v.g.position.lerpVectors(v.from, v.target, v.t);
+        this.placeStep(v.g.position, v.from, v.target, v.t);
       }
       v.motion.update(dt * speed, v.t);
     }

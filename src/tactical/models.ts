@@ -1,5 +1,8 @@
+import type { Unit } from "./battle";
+import { hashText } from "./random";
+import { DISTRICTS } from "./district";
 import type { RaceId } from "./aliens";
-import { BoxGeometry, BufferGeometry, Color, CylinderGeometry, Float32BufferAttribute, SphereGeometry } from "three";
+import { BoxGeometry, BufferGeometry, Color, ConeGeometry, CylinderGeometry, Float32BufferAttribute, SphereGeometry } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { CoverLook, TacMap } from "./map";
 
@@ -28,11 +31,22 @@ class Model {
 
 const steel = "#718494", rubber = "#212937", trim = "#a4b2b6";
 
-export function streetProp(look: CoverLook, paint: string, size: number, height: number) {
+export function streetProp(look: CoverLook, paint: string, size: number, height: number, ambulance = false) {
   const m = new Model();
   if (look === "car" || look === "wreck") {
     const wreck = look === "wreck";
     // A compact saloon on a 3 × 2 footprint. Local +X is the bonnet.
+    if (ambulance && !wreck) {
+      m.box("#e8eae2",1.84,.96,1.39,-.48,1.132,0);
+      for (const s of [-1,1]) {
+        m.box("#e45238",1.83,.111,.022,-.48,.813,s*.7);
+        m.box("#008575",.39,.114,.026,-.48,1.24,s*.7);
+        m.box("#008575",.114,.39,.027,-.48,1.24,s*.7);
+        m.box("#56c9ff",.112,.09,.34,.312,1.662,s*.35);
+      }
+      m.box("#008575",.47,.03,.12,-.61,1.613,0);
+      m.box("#008575",.12,.031,.47,-.61,1.613,0);
+    }
     const glass = wreck ? "#241f1c" : "#405e70";
     m.box(rubber, 2.56, .18, 1.23, 0, .255, 0);
     m.box(paint, 2.86, .395, 1.39, 0, .488, 0);
@@ -118,44 +132,168 @@ export function doorway(frame: boolean, height: number) {
   return m.finish();
 }
 
-export function figure(race: RaceId | null, uniform: string, medic: boolean) {
+export function appearance(name: string) {
+  const h = hashText(name);
+  return {
+    skin: ["#f2bd98","#d99b71","#b87751","#955836","#74432e","#573321"][h % 6],
+    hair: ["#251c1c","#32231b","#663c28","#a45832","#cd9c5f","#a5a1a3"][(h >>> 8) % 6],
+    style: (h >>> 16) % 5,
+    glasses: (h >>> 22) % 5 === 0,
+    accent: ["#fbb958","#6ff0cb","#d28eff","#f57967","#8acaff"][(h >>> 24) % 5],
+  };
+}
+
+/** Built around a local neck pivot, so looking around never changes game facing. */
+export function soldierHead(name: string, medic: boolean) {
+  const { skin, hair, style, glasses } = appearance(name);
+  const m = new Model();
+  m.part(new SphereGeometry(.161,12,9),skin,0,.128,-.021);
+  m.box(skin,.045,.05,.042,0,.113,-.174);
+  for (const side of [-1,1]) {
+    m.box(skin,.034,.072,.049,side*.158,.117,-.019);
+    m.box(glasses ? "#263245" : rubber,glasses ? .103 : .024,glasses ? .054 : .026,.022,side*.067,.148,-.169);
+    m.box(hair,.062,.014,.014,side*.066,.192,-.154);
+  }
+  if (glasses) m.box(steel,.046,.012,.014,0,.154,-.17);
+  m.part(new SphereGeometry(.173,12,7,0,Math.PI*2,0,style === 0 ? .94 : 1.34),hair,0,.134,-.018);
+  if (style === 1 || style === 2) {
+    m.box(hair,.25,.21,.1,0,.12,.102);
+    if (style === 1) m.part(new SphereGeometry(.09,8,6),hair,0,.209,.169);
+    else m.box(hair,.104,.32,.107,0,.033,.17);
+  } else if (style === 3) {
+    for (let x=-1; x<=1; x++) m.part(new SphereGeometry(.089,7,6),hair,x*.097,.243-.02*Math.abs(x),-.037);
+  } else if (style === 4) m.box(hair,.26,.055,.208,0,.26,-.053);
+  if (medic) {
+    m.box("#e7eee9",.354,.074,.26,0,.233,-.015);
+    m.box("#e45141",.097,.026,.027,0,.235,-.151);
+    m.box("#e45141",.026,.071,.028,0,.235,-.151);
+  }
+  return m.finish();
+}
+
+export function figure(race: RaceId | null, uniform: string, medic: boolean, unit?: Unit) {
   if (race) return alienFigure(race, uniform);
   const m = new Model();
   const dark = "#253649";
-  const skin = "#cb9776";
+  const { skin, accent } = appearance(unit?.name ?? "");
+  const pack = unit?.tools.some(t => t.tool.kind === "medkit");
+  const heavy = unit?.worn === "bodyArmour";
   for (const side of [-1, 1]) {
     m.box(uniform, .134, .265, .18, side * .235, .89, 0);
     m.box(dark, .125, .14, .31, side * .22, .77, -.12);
     m.box(skin, .11, .112, .12, side * .208, .77, -.29);
-    m.box(trim, .14, .05, .184, side * .235, .93, 0);
+    m.box(side === 1 ? accent : trim, .14, .05, .184, side * .235, .93, 0);
+    if (heavy) m.box("#3a4652", .183, .121, .235, side * .231, 1, 0);
   }
   m.part(new CylinderGeometry(.235, .173, .53, 8), uniform, 0, .804, 0);
   m.box(dark, .38, .1, .32, 0, .58, 0);
-  m.box(dark, .31, .39, .14, 0, .845, .177);
-  m.box(uniform, .27, .21, .07, 0, .86, .256);
-  m.part(new SphereGeometry(.163, 10, 7), skin, 0, 1.19, -.02);
-  m.part(new SphereGeometry(.183, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), uniform, 0, 1.225, -.012);
-  m.box(dark, .31, .044, .22, 0, 1.23, -.135);
-  m.box(rubber, .078, .08, .47, .174, .82, -.35);
-  if (medic) {
-    m.box("#d83f38", .18, .025, .054, 0, 1.41, 0);
-    m.box("#d83f38", .054, .025, .18, 0, 1.41, 0);
+  if (unit?.worn) {
+    const vest = heavy ? "#344552" : unit.worn === "stabVest" ? "#182b40" : "#84623a";
+    m.box(vest, .403, .352, .388, 0, .846, 0);
+    for (const y of [.727,.811,.895]) m.box("#53626b", .336, .035, .024, 0,y,-.202);
+    m.box(accent, .11, .03, .023, -.097,.966,-.202);
+  }
+  if (pack || medic || unit?.clips) {
+    m.box(pack ? "#e6e9db" : dark, .323, .385, .175, 0,.836,.243);
+    m.box(pack ? "#be3d32" : uniform, .244, .174, .057, 0,.84,.346);
+    if (pack) {
+      m.box("#fef7e1",.133,.04,.017,0,.84,.384);
+      m.box("#fef7e1",.04,.133,.017,0,.84,.384);
+    }
+  } else m.box(accent,.247,.061,.039,0,.9,.213);
+  if (unit?.tools.some(t => t.tool.kind === "stun")) m.box(rubber,.052,.315,.06,-.199,.53,.16);
+  if (unit?.weapon) {
+    const long = !unit.weapon.id.toLowerCase().includes("pistol");
+    m.box(unit.weapon.alien ? "#609784" : rubber, .078, .08, long ? .57 : .286, .174,.82,-.35);
+  }
+  if (!unit) m.part(soldierHead("Recruit",medic),skin,0,1.06,0);
+  return m.finish();
+}
+
+export function bystander(index: number) {
+  const m = new Model();
+  const coat = ["#df8750", "#d1be65", "#ad7cbb"][index % 3];
+  const skin = ["#ae6c49","#e2a578","#78452e"][index % 3];
+  m.box(coat,.387,.53,.284,0,.823,0);
+  m.box("#f6d9ac",.34,.086,.31,0,1.048,0);
+  m.part(new SphereGeometry(.157,10,8),skin,0,1.211,-.038);
+  m.part(new SphereGeometry(.17,10,8,0,Math.PI*2,0,1.54),"#392921",0,1.23,-.018);
+  for (const s of [-1,1]) {
+    m.box(coat,.103,.326,.167,s*.217,.855,0);
+    m.part(new BoxGeometry(.104,.12,.285).rotateX(-.26),skin,s*.173,.718,-.116);
   }
   return m.finish();
 }
 
 /** Interior variants occupy the same tile as the existing bench or crate. */
-type Furniture = "desk" | "sofa" | "shelves";
+type Furniture = "desk" | "sofa" | "shelves" | "crops" | typeof DISTRICTS[keyof typeof DISTRICTS]["prop"];
 
 export function furnitureAt(map: TacMap, i: number): Furniture | undefined {
+  const look = map.look[i];
+  if (map.district === "crash" && map.ground[i] === "rubble" && look === "crate") return "hull fragment";
+  if (map.district === "rural" && map.ground[i] === "verge") {
+    if (look === "planter") return "crops";
+    if (look === "crate") return "hay bale";
+  }
   if (map.ground[i] !== "floor") return;
+  if (map.at(i).z === 0 && (look === "crate" || look === "bench")) {
+    if (map.district === "homes" && look === "bench" && i % 2) return "bed";
+    if (map.district === "rural" && look === "bench") return "bed";
+    if (map.district === "hospital" || map.district === "market" ||
+        (map.district === "lab" || map.district === "works") && i % 4 !== 0) return DISTRICTS[map.district].prop;
+  }
   if (map.look[i] === "bench") return "sofa";
   if (map.look[i] === "crate") return i % 3 === 1 ? "shelves" : "desk";
 }
 
 export function furniture(kind: Furniture) {
   const m = new Model();
-  if (kind === "desk") {
+  if (kind === "bed" || kind === "hospital bed") {
+    const ward = kind === "hospital bed";
+    m.box(ward ? steel : "#83573b", .94, .25, .57, 0, .175, 0);
+    m.box("#e4e4d8", .94, .1, .6, 0, .344, 0);
+    m.box(ward ? "#58a99e" : "#b16459", .62, .079, .61, .15, .419, 0);
+    m.box("#fff3d8", .208, .103, .45, -.323, .44, 0);
+    for (const x of [-.465,.465]) m.box(ward ? steel : "#73452c", .038, .55, .61, x, .305, 0);
+    if (ward) {
+      m.box(trim, .032, 1.17, .032, -.4, .59, -.32);
+      m.box("#9cf1f4", .12, .204, .063, -.335, 1, -.32);
+    }
+  } else if (kind === "produce stand") {
+    m.box("#7e5434", .9, .46, .56, 0,.23,0);
+    for (const z of [-.19,0,.19]) {
+      m.box("#c99457", .92, .095, .19,0,.58-z,z);
+      for (let j=0; j<6; j++) m.part(new SphereGeometry(.077,7,5), z < 0 ? "#78ba62" : z ? "#e85038" : "#ffbf42", j*.145-.36,.67-z,z);
+    }
+  } else if (kind === "compressor") {
+    m.box("#394654",.92,.15,.79,0,.075,0);
+    m.part(new CylinderGeometry(.267,.267,.78,12).rotateZ(Math.PI/2), "#d48930",0,.414,0);
+    for (const x of [-.31,.31]) m.box(steel,.052,.53,.51,x,.427,0);
+    m.box("#445769",.46,.211,.31,0,.77,0);
+    for (let j=0;j<5;j++) m.box(rubber,.037,.155,.328,j*.075-.15,.78,0);
+  } else if (kind === "sample tank") {
+    m.part(new CylinderGeometry(.277,.277,.925,12),"#3697b9",0,.66,0);
+    for (const y of [.166,1.125]) {
+      m.part(new CylinderGeometry(.35,.35,.15,12),rubber,0,y,0);
+      m.part(new CylinderGeometry(.353,.353,.035,12),"#79fcfa",0,y+.026,0);
+    }
+    m.box("#aaffff",.045,.74,.56,.06,.65,0);
+    m.box(steel,.68,.1,.68,0,.05,0);
+  } else if (kind === "hay bale") {
+    m.part(new CylinderGeometry(.361,.361,.76,12).rotateZ(Math.PI/2),"#daaa50",0,.364,0);
+    for (const x of [-.22,.22]) m.part(new CylinderGeometry(.366,.366,.035,12).rotateZ(Math.PI/2),"#996839",x,.364,0);
+  } else if (kind === "crops") {
+    for (const x of [-.24,0,.24]) for (const z of [-.26,.12,.33]) {
+      m.part(new ConeGeometry(.131,.68+x,5),"#a7b343",x,.34+x/2,z);
+      m.box("#f2bf52",.064,.18,.06,x,.647+x,z);
+    }
+  } else if (kind === "hull fragment") {
+    for (const side of [-1,1]) {
+      m.part(new BoxGeometry(.425,.8,.76).rotateZ(side*.39),"#554563",side*.218,.4,0);
+      m.part(new BoxGeometry(.28,.065,.77).rotateZ(side*.39),"#86ffba",side*.229,.41,0);
+    }
+    m.part(new SphereGeometry(.241,8,5),"#a0ff9c",0,.61,0);
+  } else if (kind === "desk") {
     m.box("#c09164", .94, .07, .56, 0, .46, 0);
     for (const side of [-1, 1]) m.box("#654936", .195, .43, .49, side * .342, .215, 0);
     m.box(steel, .055, .164, .05, .145, .565, -.12);
@@ -182,6 +320,14 @@ export function furniture(kind: Furniture) {
     }
   }
   return m.finish().scale(1.045, kind === "desk" ? 1.2 : kind === "sofa" ? 1.1 : 1.36, 1.05);
+}
+
+export function clinicSign(quarter: number) {
+  const m = new Model();
+  m.box("#183842",.62,.63,.09,0,1.55,.16);
+  m.box("#76ffbd",.46,.14,.034,0,1.55,.22);
+  m.box("#76ffbd",.14,.46,.035,0,1.55,.22);
+  return m.finish().rotateY(quarter * Math.PI / 2);
 }
 
 /** Local +Z faces the street. Striped canvas and a small illuminated fascia. */

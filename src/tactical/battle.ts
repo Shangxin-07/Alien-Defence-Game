@@ -4,6 +4,7 @@ import { Deeds, emptyDeeds } from "./deeds";
 import { Profile, batonWeight, fieldMedicine } from "./attributes";
 import { hasPerk } from "./perks";
 import { AlienMind, Personality, RACES, firstLook } from "./aliens";
+import { copyRescue, Rescue, rescueSite, retreat, returnRoute, withinHelp } from "./rescue";
 import { CoverLook, DIRS, Ground, LinePoint, Point, TacMap, Thing, adjacent, dist, facingTo, lvl, pt, samePoint, turnSteps } from "./map";
 import { mulberry32 } from "./random";
 import { Tough, canBreach, strike } from "./terrain";
@@ -39,6 +40,7 @@ export interface Unit {
   role: string;
   /** One of your people's gender, for their portrait. Aliens have none. */
   gender?: Gender;
+  worn?: import("../campaign/armoury").ArmourId | null;
   /** One of your people's attributes and skills, where the fight started them. */
   profile?: Profile;
   stats: Stats;
@@ -94,6 +96,7 @@ export type BattleEvent =
   | { kind: "say"; text: string; tone?: "bad" | "good" }
   | { kind: "spot"; unit: number }
   | { kind: "turn"; side: Side; number: number }
+  | { kind: "civilian"; index: number; to: Point; visible: boolean; safe: boolean }
   | { kind: "end"; outcome: Outcome };
 
 /**
@@ -121,6 +124,7 @@ const emptyTally = (): Tally => ({ humanTurns: 0, idleTu: 0, shots: 0, closeShot
 
 /** Everything needed to put a battle back exactly as it was at one moment. */
 export interface BattleSnapshot {
+  rescue?: Rescue;
   turn: number;
   side: Side;
   outcome: Outcome | null;
@@ -205,6 +209,57 @@ export const canFire = (u: Unit) => !!u.weapon && (usesHeat(u) ? !u.overheated :
  * and returns what happened as events, so the screen can play them back and the rules can be tested.
  */
 export class Battle {
+  rescue?: Rescue;
+
+  addRescue(start: Point) {
+    this.rescue = rescueSite(this.map, start, this.units);
+  }
+
+  private guide(u: Unit) {
+    if (!this.rescue) return;
+    for (const c of this.rescue.people) {
+      if (c.status === "safe" || c.status === "guided" || !withinHelp(this.map, u, c)) continue;
+      c.status = "guided";
+      this.events.push({ kind: "say", text: c.injured ? "First aid given. Survivor heading to pickup." : "Civilian heading to pickup.", tone: "good" });
+    }
+  }
+
+  private civilianStep(index: number, to: Point, safe = false) {
+    const c = this.rescue!.people[index];
+    Object.assign(c, pt(to));
+    if (safe) c.status = "safe";
+    const visible = c.status === "guided" || !!this.visible[this.map.idx(c.x,c.y,lvl(c))];
+    this.events.push({ kind: "civilian", index, to: pt(c), visible, safe });
+    if (safe) this.events.push({ kind: "say", text: "Civilian evacuated.", tone: "good" });
+  }
+
+  private scatter(danger: Point) {
+    if (!this.rescue) return;
+    const people = this.rescue.people;
+    people.forEach((c,index) => {
+      const next = retreat(this.map, c, danger, [...this.units, ...people]);
+      if (!next) return;
+      c.status = "fleeing";
+      this.civilianStep(index, next);
+    });
+  }
+
+  private evacuate() {
+    const site = this.rescue;
+    if (!site) return;
+    for (const a of this.aliens) if (conscious(a)) this.scatter(a);
+    site.people.forEach((c,index) => {
+      if (c.status === "fleeing") c.status = "sheltering";
+      if (c.status !== "guided") return;
+      if (withinHelp(this.map,c,site.pickup)) return this.civilianStep(index, c, true);
+      for (const p of returnRoute(this.map,c,site.pickup)) {
+        if (this.aliens.some(a => conscious(a) && samePoint(p,a))) break;
+        const safe = withinHelp(this.map,p,site.pickup);
+        this.civilianStep(index,p,safe);
+        if (safe) break;
+      }
+    });
+  }
   turn = 1;
   side: Side = "human";
   outcome: Outcome | null = null;
@@ -288,6 +343,7 @@ export class Battle {
       side: this.side,
       outcome: this.outcome,
       units: this.units.map(cloneUnit),
+      rescue: this.rescue && copyRescue(this.rescue),
       seen: this.seen.slice(),
       visible: this.visible.slice(),
       lastSeen: [...this.lastSeen].map(([id, p]) => [id, pt(p)]),
@@ -319,6 +375,7 @@ export class Battle {
     this.turn = s.turn;
     this.side = s.side;
     this.outcome = s.outcome;
+    this.rescue = s.rescue && copyRescue(s.rescue);
     for (const saved of s.units) Object.assign(this.unit(saved.id), cloneUnit(saved));
     this.seen.set(s.seen);
     this.visible.set(s.visible);
@@ -737,6 +794,7 @@ export class Battle {
     }
     for (const u of this.humans) u.revealed = false;
     this.events.push({ kind: "turn", side: "alien", number: this.turn });
+    this.evacuate();
     this.startTurn("alien");
     if (!this.outcome) this.alienTurn();
     if (!this.outcome) {
@@ -811,6 +869,7 @@ export class Battle {
       u.z = lvl(step);
       const fresh = this.updateVision();
       this.events.push({ kind: "move", unit: u.id, to: pt(u), facing: u.facing, seen: u.side === "human" || this.isSeen(u) });
+      if (u.side === "human") this.guide(u);
       if (u.side === "human" && fresh.length) {
         this.announce(fresh, u);
         this.events.push({ kind: "say", text: `${u.name}: "Contact!"`, tone: "bad" });
@@ -993,6 +1052,7 @@ export class Battle {
     const seen = by.side === "human" || !!this.visible[i];
     this.events.push({ kind: "wreck", at: { x: at.x, y: at.y, z }, amount: r.amount, broke: !!r.broke, thing: m.thing[i], look: m.look[i], ground: m.ground[i], seen, was: r.was.name, tough: r.was.tough });
     if (!r.broke) return;
+    this.scatter(at);
     if (by.deeds) by.deeds.wrecked++;
     // A gap where a wall was: what everyone can see has changed.
     this.sightKey = "";
@@ -1179,6 +1239,9 @@ export class Battle {
 
   private finish(o: Outcome) {
     this.outcome = o;
+    if (o === "captured" || o === "killed") {
+      for (const c of this.rescue?.people ?? []) if (c.status === "guided") c.status = "safe";
+    }
     this.events.push({ kind: "end", outcome: o });
   }
 
