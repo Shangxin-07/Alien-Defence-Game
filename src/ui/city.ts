@@ -1,4 +1,5 @@
 import type { Campaign, BaseRecord } from "../campaign/campaign";
+import { AREAS, areaOf } from "../campaign/threat";
 import { describeSupplies } from "../campaign/scavenge";
 import type { City } from "../geoscape/cities";
 import { $, escape } from "./dom";
@@ -7,7 +8,7 @@ import "./city.css";
 interface CityActions {
   found(city: City): void;
   enterBase(base: BaseRecord): void;
-  scavenge(id: number | "search"): void;
+  scavenge(id: number | "search", area?: number): void;
   respond(id: number): void;
 }
 
@@ -92,12 +93,21 @@ export function renderCity(c: Campaign, city: City, actions: CityActions) {
   }
   pin(4, "home", "Open base", base.name, () => actions.enterBase(base));
   const slots = [0, 2, 3, 5, 6, 8];
-  for (const [i, place] of c.places.slice(0, slots.length).entries()) {
-    const b = pin(slots[i], "supply", "Scavenge", place.name, () => actions.scavenge(place.id));
-    b.title = describeSupplies(place.stock);
-  }
+  AREAS.forEach((name, i) => {
+    const place = c.places.find(p => areaOf(p) === i);
+    const estimate = c.assessment(i);
+    const b = pin(slots[i], "supply " + estimate.tone, name, place?.name ?? "Scout area", () => {
+      if (place) actions.scavenge(place.id);
+      else actions.scavenge("search", i);
+    });
+    const tag = document.createElement("span");
+    tag.className = "risk";
+    tag.textContent = (estimate.stale && estimate.age < 10 ? "Stale · " : "") + estimate.label;
+    b.append(tag);
+    b.title = place ? "Scavenge · " + describeSupplies(place.stock) : "Search for new sites";
+  });
   pin(7, "search", "Scout", "Find new sites", () => actions.scavenge("search"));
   const [call] = c.openCalls;
-  if (call) pin(1, "urgent", "Sighting", "Something " + call.place, () => actions.respond(call.id));
+  if (call) pin(1, "urgent", AREAS[areaOf(call)] + " · Sighting", "Something " + call.place, () => actions.respond(call.id));
   $("cityStatus").textContent = `${c.places.length} sites · ${c.openCalls.length} open calls · All sites in Scavenging`;
 }

@@ -1,3 +1,4 @@
+import { AREAS, areaOf } from "../../campaign/threat";
 import { dutyClash } from "../../campaign/allocation";
 import { MAX_TEAM } from "../../campaign/scavenge";
 import { CAR_SCRAP, CAR_SEATS, HOUR_MS, MAX_MECHANICS, TRAIL_HOURS, Travel, freshness, travelHours, tripFuel } from "../../campaign/sightings";
@@ -46,8 +47,8 @@ export function sightingsPanel(ui: Ui): PanelSpec {
     for (const c of calls) {
       const ago = (now - c.at) / HOUR_MS;
       const b = choiceButton(
-        `Something ${c.place}`,
-        `${c.caller} called it in ${hoursText(ago)} ago. ${c.km} km away. Gone for sure in ${hoursText(Math.max(0, TRAIL_HOURS - ago))}. ${stakes(c)}.`,
+        `${AREAS[areaOf(c)]} · Something ${c.place}`,
+        `Threat estimate ${campaign.assessment(areaOf(c)).label} · ${c.caller} called it in ${hoursText(ago)} ago. ${c.km} km away. Gone for sure in ${hoursText(Math.max(0, TRAIL_HOURS - ago))}. ${stakes(c)}.`,
         c.id === callPick,
       );
       b.addEventListener("click", () => {

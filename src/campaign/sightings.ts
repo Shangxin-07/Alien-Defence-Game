@@ -10,6 +10,7 @@ export const HOUR_MS = 3_600_000;
 
 /** Someone saw something. */
 export interface Call {
+  area?: number;
   id: number;
   /** Where, in words. */
   place: string;

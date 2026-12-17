@@ -491,8 +491,12 @@ not hard locks on entire research families. An early capture should still matter
    player-selected city with one base and no council grant. Rescue volunteers and occasional
    high-trust walk-ins replace street recruiting. Food, money and recruits come from separate
    civilian offers. The trust log records responses, rescues, clearance, missed opportunities
-   and confirmed civilian deaths. Shelter requests offer daily recovery below zero. The next
-   step is uncertain neighbourhood intelligence, using trust to improve reports.
+   and confirmed civilian deaths. Shelter requests offer daily recovery below zero.
+   Six neighbourhoods now have independent activity and dated intelligence. Activity affects
+   where sightings occur and whether trouble on a run is an accident or an ambush. Clearing
+   an encounter lowers local activity. Ignoring it or leaving an active threat raises it.
+   Unknown areas, stale reports and uncertain estimates remain possible at every trust level.
+   The next step is neighbourhood recovery based on sustained changes in actual activity.
 2. **Complete the city before testing the transition.** Follow the [Phase One implementation order](#phase-one-implementation-order). Build one end-to-end example from a city rescue to recognition,
    funded purchasing, a nearby domestic request and a second base. Check that one sponsor can
    sustain one ordinary base without making expansion free.

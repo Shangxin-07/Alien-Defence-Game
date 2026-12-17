@@ -1,3 +1,4 @@
+import { AREAS } from "../campaign/threat";
 import { missionTrust, signed } from "../campaign/trust";
 import type { Gender } from "../tactical/gender";
 import { kitAfter, describeKit, noKit } from "../campaign/armoury";
@@ -66,6 +67,7 @@ export function ambushDialog(host: FightHost): { check(): void } {
       : "Fight it and you might bring home a body or a prisoner as well as the supplies. Run and you drop everything, and someone may get hurt getting away.";
     const city = campaign.fightCity(run.team);
     const light = daylightAt(city, campaign.time);
+    if (run.area !== undefined) reads.unshift(`${AREAS[run.area]} · Estimated activity ${campaign.assessment(run.area).label}`);
     reads.unshift(`${solarTime(city.lon, campaign.time)} local in ${city.name}. ${lightRead(light)}`);
     $("ambushBody").innerHTML = `<p>${intro}</p>
       <ul class="reads">${reads.map((r) => `<li>${escape(r)}</li>`).join("")}</ul>

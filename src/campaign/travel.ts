@@ -7,6 +7,7 @@ interface TravelState {
   calls: Call[];
   news: string[];
   rand(): number;
+  heardCall(call: Call): void;
   missedCall(call: Call): void;
   coldTrail(call: Call, late: boolean): void;
 }
@@ -55,6 +56,7 @@ export function advanceTravel(state: TravelState, until: number, returnHome: (ru
     }
     else if (!call.heard && call.at <= reached) {
       call.heard = true;
+      state.heardCall(call);
       state.news.push(call.caller + " has seen something " + call.place + ", " + call.km + " km away");
     }
   }

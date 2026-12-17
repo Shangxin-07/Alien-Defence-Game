@@ -34,6 +34,9 @@
         <button id="openTrust" class="staffbtn" type="button" hidden>
           <span class="name">Local trust</span><span id="localTrust" class="meta"></span>
         </button>
+        <button id="openThreat" class="staffbtn" type="button" hidden>
+          <span class="name">Threat reports</span><span id="threatSummary" class="meta"></span>
+        </button>
         <div class="spoils" id="localAid" hidden></div>
         <div id="spoils" class="spoils" hidden></div>
         <div class="row" id="suppliesRow" hidden><span>Supplies</span><span id="globeSupplies">—</span></div>
@@ -99,6 +102,14 @@
         </div>
       </section>
 
+      <div class="modal" id="threatModal" hidden>
+        <div class="card staffcard" role="dialog" aria-modal="true" aria-labelledby="threatTitle">
+          <div class="cardhead"><h1 id="threatTitle">Threat reports</h1><button id="closeThreat" type="button">Close</button></div>
+          <p id="threatBrief"></p>
+          <div id="threatGrid"></div>
+          <p class="note">Ranges are estimates. Reports go stale after four days and lose their rating after ten. Higher activity means more sightings and a greater share of incidents involving aliens.</p>
+        </div>
+      </div>
       <div class="modal" id="trustModal" hidden>
         <div class="card staffcard" role="dialog" aria-modal="true" aria-labelledby="trustTitle">
           <div class="cardhead"><h1 id="trustTitle">Local trust</h1><button id="closeTrust" type="button">Close</button></div>
@@ -124,6 +135,7 @@
           <ul id="runList" class="people"></ul>
           <h2>Where</h2>
           <ul id="siteList" class="projects"></ul>
+          <label id="areaPicker" hidden>Scout neighbourhood <select id="scoutArea"></select></label>
           <h2>How long</h2>
           <div class="seg" id="runDays"></div>
           <h2>Who goes</h2>

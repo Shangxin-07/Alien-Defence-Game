@@ -19,6 +19,14 @@ fit to go out, nobody is away and there is no food. This ends as soon as someone
 The figures above include that change. The test does not measure combat losses, player
 learning time or the cost of diverting staff to research or rescue missions.
 
+## Neighbourhood activity retest
+
+The same Hard run with neighbourhood activity enabled uses the simulation seed for both
+the starting city and the team's decisions. All 400 crews reached production within the
+year. The median days for one through four survivors were 248, 151, 112 and 96. The
+shares retaining every original member were 100%, 93%, 96% and 97% respectively.
+These simulations still flee ambushes and do not test tactical losses or trust progression.
+
 ## Earlier economy with grants
 
 

@@ -40,6 +40,13 @@ Version one files cannot be imported.
   is threatened, help them or stop the nearby alien before ending your turn.
   Below zero, offers dry up. Relay shelter requests once a day to recover. From zero you are
   Unproven. Trusted (20) brings a 35% weekly chance of an applicant. Proven (40) raises it to 60%.
+- **Threat reports** show estimates for six neighbourhoods. Choose **Scout area**, pick a
+  team and send them out. A completed search assesses the area even if it finds no supplies.
+  Supply teams, patrols and battles also provide evidence. At Trusted, residents share broader
+  reports. At Proven, contacts report more often and you can compare recent trends.
+  Estimates go stale after four days and become Unknown after ten. The colours indicate
+  estimated alien activity, with Low, Guarded, Elevated, High and Severe bands. Even a
+  strong assessment leaves uncertainty. Clearing a fight reduces activity locally.
 - **The survivors become your first staff.** Whoever walked out (wounds and all) moves into
   your first base. If nobody did, a local volunteer steps in. In
   **Staff & research** in city command, put each person on research, construction or rest. Anyone
@@ -134,7 +141,7 @@ replacement. If another tab has changed the save, export any progress you want t
 keep and reload before continuing.
 
 New sightings interrupt base waits and pause the clock. Use **Resume 5s** to restart safely.
-Saves, Sightings and Local trust also pause time while open. Check the food estimate in the
+Saves, Sightings, Local trust and Threat reports also pause time while open. Check the food estimate in the
 base header before skipping ahead. It counts full days at the current headcount,
 without assuming any future harvests or scavenging.
 

@@ -1,3 +1,4 @@
+import { AREAS, ThreatState, activityDay, areaOf, assess, createThreat, incident, incidentArea, observe as observeArea } from "./threat";
 import { MissionImpact, NEGLECT, TrustEntry, WALK_IN_TRUST, missionTrust, signed, standing } from "./trust";
 import { dailyCare } from "./care";
 import { advanceTravel } from "./travel";
@@ -144,11 +145,21 @@ export class Campaign {
   readonly bases: BaseRecord[] = [];
   /** Set when a new resistance chooses its city. Empty while choosing on the globe. */
   homeCity?: City;
+  threat: ThreatState = createThreat(0);
+
+  assessment(area: number) {
+    return assess(this.threat.areas[area].reports, this.day, this.trust);
+  }
+
+  heardCall(call: Call) {
+    if (this.homeCity) observeArea(this.threat, areaOf(call), "Witness", this.day, this.trust);
+  }
   survival: Survival = "hard";
 
   startCity(city: City, survival: Survival = "hard") {
     if (this.homeCity || this.prologue || this.bases.length) throw new Error("Campaign already started");
     this.homeCity = city;
+    this.threat = createThreat(hashText(city.name + this.random.state));
     this.survival = survival;
     const { food, medicine, ammo } = SURVIVAL[survival];
     Object.assign(this.supplies, { food, medicine, ammo });
@@ -253,12 +264,14 @@ export class Campaign {
   }
 
   missedCall(call: Call) {
+    if (this.homeCity) incident(this.threat, areaOf(call), 7);
     const ignored = call.reachable && !call.triaged;
     this.recordTrust(call.caller + " " + call.place, ignored ? "Reachable call unanswered" :
       call.triaged ? "Team committed to another call" : "No team could reach the scene", ignored ? -NEGLECT : 0);
   }
 
   coldTrail(call: Call, late: boolean) {
+    if (this.homeCity) observeArea(this.threat, areaOf(call), "Patrol", this.day, this.trust);
     this.recordTrust(call.caller + " " + call.place, late ? "Dispatched but arrived too late" : "Team attended · Trail already cold", late ? 0 : 1);
   }
 
@@ -297,7 +310,13 @@ export class Campaign {
       this.stock(["plasmaPistol"]);
       if (this.staff.length) this.quartermaster();
     }
-    if (!this.prologue) this.localSupport(r, "Opening night", false);
+    if (!this.prologue) {
+      if (this.homeCity && r.outcome !== "skipped") {
+        incident(this.threat, 0, prologueWon(r) ? -18 : 5);
+        observeArea(this.threat, 0, "Opening night", this.day, this.trust);
+      }
+      this.localSupport(r, "Opening night", false);
+    }
     this.prologue = r;
   }
 
@@ -521,6 +540,7 @@ export class Campaign {
       const priority = !this.homeCity ? undefined : left("food") < Math.max(12, this.mouths * 5) ? "grocery"
         : left("scrap") < 20 ? "industrial" : undefined;
       const place = rollPlace(this.ids.place++, this.rand, priority);
+      if (run.area !== undefined) place.area = run.area;
       this.places.push(place);
       run.found = (run.found ?? 0) + 1;
       const p = this.person(run.team[i]);
@@ -531,10 +551,12 @@ export class Campaign {
   }
 
   /** Sends one or two people to look for new places to scavenge. Works like a run, and can go wrong like one. */
-  startSearch(team: number[], days: number): Run {
+  startSearch(team: number[], days: number, area?: number): Run {
+    if (area !== undefined && (!Number.isInteger(area) || !AREAS[area])) throw new Error("Unknown neighbourhood");
     if (team.length > MAX_SEARCHERS) throw new Error(`No more than ${MAX_SEARCHERS} searching at once`);
     const run = this.startRun("search", team, days);
     run.search = true;
+    if (this.homeCity) run.area = area ?? areaOf(run);
     return run;
   }
 
@@ -569,6 +591,7 @@ export class Campaign {
     this.calls.splice(this.calls.indexOf(call), 1);
     const run = this.startRun("sighting", team, 1);
     run.call = call;
+    if (this.homeCity) run.area = areaOf(call);
     for (const id of team) this.rec(this.person(id)!).calls++;
     run.where = call.place;
     run.by = by;
@@ -731,6 +754,7 @@ export class Campaign {
       run.place = place.id;
       run.where = place.name;
     }
+    if (place && this.homeCity) run.area = areaOf(place);
     for (const id of run.team) this.person(id)!.away = run.id;
     this.runs.push(run);
     for (const base of this.bases) base.layout.setCrew(this.builders(base.id));
@@ -788,6 +812,10 @@ export class Campaign {
       this.news.push("Word gets round that you came when called");
     }
     if (dead.length) this.news.push(`Lost on the run: ${dead.map((p) => p.name).join(", ")}`);
+    if (this.homeCity && run.area !== undefined) {
+      incident(this.threat, run.area, won ? -22 : 7);
+      observeArea(this.threat, run.area, "Battle", this.day, this.trust);
+    }
     this.localSupport(result, run.call ? run.call.caller + " " + run.call.place : runWhere(run), !!run.call);
     this.endRun(run, spoils.share);
     this.backfill();
@@ -836,6 +864,7 @@ export class Campaign {
       this.rec(p).ranFrom++;
       if (this.rand() < 0.4) p.health = Math.max(1, p.health - Math.ceil(p.stats.health * (0.2 + this.rand() * 0.2)));
     }
+    if (this.homeCity && run.area !== undefined) incident(this.threat, run.area, 7);
     if (run.call) this.recordTrust(run.call.caller + " " + run.call.place, "Withdrew before engaging", 0);
     this.endRun(run, 0);
   }
@@ -958,6 +987,10 @@ export class Campaign {
       this.news.push(`Back from ${run.call.place}${kept.scrap ? `, with ${kept.scrap} scrap off its kit` : ""}`);
       return;
     }
+    if (this.homeCity && run.area !== undefined && !run.ambush && run.daysLeft <= 0) {
+      observeArea(this.threat, run.area, run.search ? "Scouts" : "Supply team", this.day, this.trust);
+      this.news.push(`${AREAS[run.area]} · Estimated threat ${this.assessment(run.area).label}`);
+    }
     if (run.recruit) {
       const met = this.candidates.length;
       this.news.push(`Back from the streets${met ? `: ${met} ${met === 1 ? "person wants" : "people want"} to talk` : ", with nobody"}`);
@@ -1009,7 +1042,9 @@ export class Campaign {
       if (!run.recruit && !run.repair) this.improve(p, RUN_DAY, `run:${run.id}`);
     }
     if (this.rand() < dayRisk(run.site, size, this.watch(run.team))) {
-      if (this.rand() < 0.5) {
+      // The existing run odds cover all trouble. More activity shifts accidents towards ambushes.
+      const accidentShare = run.area === undefined ? .5 : .75 - this.threat.areas[run.area].activity / 200;
+      if (this.rand() < accidentShare) {
         // Someone gets hurt: a fall, a fight with other scavengers, a collapse. They come home now.
         const p = this.person(run.team[Math.floor(this.rand() * size)])!;
         p.health = Math.max(1, p.health - Math.ceil(p.stats.health * (0.25 + this.rand() * 0.25)));
@@ -1052,6 +1087,7 @@ export class Campaign {
       if (place) {
         this.places.splice(this.places.indexOf(place), 1);
         this.news.push(`${place.name} is picked clean`);
+        run.daysLeft = 0;
       }
       this.endRun(run);
     } else if (--run.daysLeft <= 0) this.endRun(run);
@@ -1272,9 +1308,12 @@ export class Campaign {
       this.candidates.push(visitor);
       this.news.push(`${visitor.name} heard about your work and wants to join. Check Recruitment.`);
     }
+    if (this.homeCity && this.bases.length) activityDay(this.threat, day, this.trust);
     if (this.bases.length && this.rand() < CALL_CHANCE) {
       const base = this.bases[Math.floor(this.rand() * this.bases.length)];
-      this.calls.push(rollCall(this.ids.call++, base.id, this.time + this.rand() * DAY_MS, this.rand));
+      const call = rollCall(this.ids.call++, base.id, this.time + this.rand() * DAY_MS, this.rand);
+      if (this.homeCity) call.area = incidentArea(this.threat, call.id);
+      this.calls.push(call);
     }
     for (const k of Object.keys(this.market) as Traded[]) this.market[k] = 1 + (this.market[k] - 1) * MARKET_EASE;
     if (!this.homeCity && day > 0 && day % GRANT_DAYS === 0) {

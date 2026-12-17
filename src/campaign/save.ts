@@ -1,4 +1,5 @@
 import type { TrustEntry } from "./trust";
+import { AREAS, ThreatState, areaOf, createThreat } from "./threat";
 import { CITIES } from "../geoscape/cities";
 import { genderFor } from "../tactical/gender";
 import { BaseLayout, SavedBase } from "../base/layout";
@@ -43,6 +44,7 @@ export interface SavedCampaign {
   armoury?: Partial<Stores>;
   looseClips?: number;
   homeCity?: string;
+  threat?: ThreatState;
   survival?: Survival;
   localAid?: string;
   trust?: number;
@@ -70,6 +72,7 @@ export function toSave(c: Campaign): SavedCampaign {
     funds: c.funds,
     nextId: c.ids.base,
     homeCity: c.homeCity?.name,
+    threat: c.threat,
     survival: c.survival,
     localAid: c.localAid,
     trust: c.trust,
@@ -119,6 +122,11 @@ export function restore(c: Campaign, data: SavedCampaign): void {
   c.localAid = data.localAid ?? "";
   c.survival = data.survival && Object.hasOwn(SURVIVAL, data.survival) ? data.survival : "hard";
   c.homeCity = CITIES.find(city => city.name === data.homeCity);
+  c.threat = data.threat ?? createThreat(c.random.state);
+  if (!Number.isSafeInteger(c.threat.seed) || c.threat.seed < 0 || c.threat.areas.length !== AREAS.length ||
+      c.threat.areas.some(a => !Number.isFinite(a.activity) || a.activity < 0 || a.activity > 100 ||
+        !Array.isArray(a.reports) || a.reports.some(r => !Number.isFinite(r.estimate) || !Number.isFinite(r.error) ||
+          !Number.isSafeInteger(r.day) || typeof r.source !== "string"))) throw new Error("Invalid threat history");
   c.prologue = data.prologue ?? null;
   c.ids.person = data.nextPerson ?? 1;
   if (data.supplies) c.supplies = { ...START_SUPPLIES, ...data.supplies };
@@ -136,6 +144,17 @@ export function restore(c: Campaign, data: SavedCampaign): void {
   c.learned = { ...data.learned };
   c.ids.candidate = data.nextCandidate ?? 1;
   if (data.calls) c.calls.push(...data.calls);
+  if (c.homeCity) {
+    for (const r of c.runs) {
+      if (r.area !== undefined) continue;
+      if (r.call) r.area = areaOf(r.call);
+      else if (r.place) r.area = areaOf(c.findPlace(r.place) ?? { id: r.place });
+      else if (r.search) r.area = areaOf(r);
+    }
+    for (const item of [...c.calls, ...c.places, ...c.runs]) {
+      if (item.area !== undefined && (!Number.isInteger(item.area) || !AREAS[item.area])) throw new Error("Invalid neighbourhood");
+    }
+  }
   if (data.vehicles) c.vehicles.push(...data.vehicles);
   c.ids.call = data.nextCall ?? 1;
   c.ids.vehicle = data.nextVehicle ?? 1;

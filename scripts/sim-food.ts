@@ -116,7 +116,10 @@ export function simulate(n: number, seed: number, policy: Policy): Result {
   const rand = mulberry32(seed);
   const c = new Campaign();
   c.rand = rand;
-  if (cityTrial) c.startCity(CITIES.find(city => city.name === "London")!);
+  if (cityTrial) {
+    c.random.state = seed;
+    c.startCity(CITIES.find(city => city.name === "London")!);
+  }
   const base = c.found(LONDON, true);
   const people = Array.from({ length: n }, (_, i) => {
     const t = i < SURVIVORS.length ? SURVIVORS[i] : RECRUIT;

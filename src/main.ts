@@ -26,6 +26,7 @@ import { recruitPanel } from "./ui/panels/recruit";
 import { scavengePanel } from "./ui/panels/scavenge";
 import { sightingsPanel } from "./ui/panels/sightings";
 import { staffPanel } from "./ui/panels/staff";
+import { threatPanel } from "./ui/panels/threat";
 import { trustPanel } from "./ui/panels/trust";
 import { techPanel } from "./ui/panels/tech";
 import { MATERIALS, SUPPLY_NAMES, SURVIVAL, Survival } from "./campaign/scavenge";
@@ -88,8 +89,16 @@ const host: FightHost = {
 const trust = new Panel(trustPanel(host));
 const sightings = new Panel(sightingsPanel(host));
 const scavenging = new Panel(scavengePanel(host));
+const threats = new Panel(threatPanel(host, area => {
+  threats.hide();
+  scavenging.show("search", area);
+  $("areaPicker").scrollIntoView({ block: "center" });
+}, id => {
+  threats.hide();
+  sightings.show(id);
+}));
 const panels = [recruitPanel, armouryPanel, allocationPanel, staffPanel, techPanel].map((make) => new Panel(make(host)));
-panels.push(scavenging, sightings, trust);
+panels.push(scavenging, sightings, trust, threats);
 for (const button of document.querySelectorAll(".lockedGeo")) {
   button.addEventListener("click", () => toast("You are currently limited to this city."));
 }
@@ -285,7 +294,7 @@ function refreshBases() {
   $("globeSupplies").className = days < 3 ? "bad" : "";
   if (campaign.homeCity) {
     renderCity(campaign, campaign.homeCity, {
-      found, enterBase, scavenge: id => scavenging.show(id), respond: id => sightings.show(id),
+      found, enterBase, scavenge: (id, area) => scavenging.show(id, area), respond: id => sightings.show(id),
     });
     return;
   }
@@ -511,7 +520,7 @@ function frame(now: number) {
   const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
   last = now;
   requestAnimationFrame(frame);
-  if (screen.hidden || saves.open || sightings.isOpen || trust.isOpen) {
+  if (screen.hidden || saves.open || sightings.isOpen || trust.isOpen || threats.isOpen) {
     if (clock.rate > 5) setRate(5);
     return;
   }

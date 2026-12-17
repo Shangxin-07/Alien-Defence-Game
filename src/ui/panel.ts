@@ -13,7 +13,7 @@ export interface Ui {
 }
 
 export interface PanelSpec {
-  select?(id: number | "search"): void;
+  select?(id: number | "search", area?: number): void;
   /** Ids in index.html: the modal, the button on the command panel that opens it, and its Close button. */
   modal: string;
   open: string;
@@ -45,8 +45,8 @@ export class Panel {
     return !this.box.hidden;
   }
 
-  show(id?: number | "search") {
-    if (id !== undefined) this.spec.select?.(id);
+  show(id?: number | "search", area?: number) {
+    if (id !== undefined) this.spec.select?.(id, area);
     this.spec.draw();
     this.box.hidden = false;
   }

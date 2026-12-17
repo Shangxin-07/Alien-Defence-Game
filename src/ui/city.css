@@ -69,3 +69,28 @@
 #trustScale .current { color: var(--amber); border-color: currentColor; background: #e8a93b12; }
 #trustHistory li > b { white-space: nowrap; }
 #trustHistory .meta { color: #9bb4bf; }
+
+/* Reports use the same colour key as the map, with a text estimate on every marker. */
+.unknown { --risk: #92a6b2; }
+.band0 { --risk: #80d7af; }
+.band1 { --risk: #bfdb86; }
+.band2 { --risk: #ffd06b; }
+.band3 { --risk: #ff9852; }
+.band4 { --risk: #ff7068; }
+.cityPin .risk { display: block; color: var(--risk); margin-top: 5px; font-size: 10px; letter-spacing: 0; }
+#globeScreen .cityPin.supply { border-top: 2px solid var(--risk); }
+#threatModal .card { max-width: 920px; }
+#threatGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%,225px),1fr)); gap: 10px; }
+.intel { border: 1px solid var(--line); border-top: 3px solid var(--risk); padding: 12px; display: grid; gap: 6px; background: #0b1b28; }
+.intel header, .intelActions { display: flex; gap: 6px; justify-content: space-between; align-items: baseline; }
+.intel strong { color: var(--risk); font: 600 17px var(--display); }
+.intel span, .sources { font: 11px var(--mono); color: #a4bdc9; }
+.intelActions { margin-top: 6px; }
+#globeScreen .intelActions button + button { color: var(--amber); }
+#globeScreen .intelActions button:disabled { opacity: .55; cursor: default; }
+#areaPicker { display: flex; align-items: center; gap: 10px; color: var(--coast); margin: 12px 0; }
+#scoutArea { font: inherit; background: var(--void); color: var(--ink); padding: 6px; }
+@media (max-width: 640px), (max-height: 620px) {
+  #cityPins .risk { font-size: 9px; margin-top: 1px; }
+  #cityPins .supply { line-height: 1.1; padding: 4px; }
+}
