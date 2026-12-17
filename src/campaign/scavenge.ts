@@ -41,7 +41,7 @@ export const MAX_RUN_DAYS = 3;
 /** Most people out recruiting together: it's talk, not muscle. */
 export const MAX_RECRUITERS = 2;
 
-export type SiteId = "homes" | "grocery" | "pharmacy" | "hardware" | "industrial" | "police" | "streets" | "search" | "sighting" | "garage";
+export type SiteId = "homes" | "grocery" | "pharmacy" | "hardware" | "industrial" | "police" | "streets" | "search" | "sighting" | "garage" | "community";
 
 export interface Site {
   id: SiteId;
@@ -86,6 +86,10 @@ export const SITES: Record<SiteId, Site> = {
     id: "sighting", name: "Sighting", danger: 0, yields: {},
     blurb: "Answering a call. The danger is what's waiting at the other end.",
   },
+  community: {
+    id: "community", name: "Community service", danger: 0, yields: {},
+    blurb: "Spend a day helping residents rebuild.",
+  },
   garage: {
     id: "garage", name: "Garage", danger: 0, yields: {},
     blurb: "Fixing up an abandoned car in the yard.",
@@ -121,7 +125,7 @@ export const STOCK: Record<ScavengeKind, Partial<Supplies>> = {
   police: { ammo: 14, arms: 5 },
 };
 
-export type ScavengeKind = Exclude<SiteId, "streets" | "search" | "sighting" | "garage">;
+export type ScavengeKind = Exclude<SiteId, "streets" | "search" | "sighting" | "garage" | "community">;
 
 /** A known place to scavenge, and what's still there. */
 export interface Place {

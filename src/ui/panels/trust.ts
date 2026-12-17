@@ -1,4 +1,4 @@
-import { signed, standing } from "../../campaign/trust";
+import { RECOGNITION_TRUST, signed, standing } from "../../campaign/trust";
 import { $, escape } from "../dom";
 import type { PanelSpec, Ui } from "../panel";
 
@@ -14,7 +14,7 @@ export function trustPanel(ui: Ui): PanelSpec {
     summary() {
       const c = ui.campaign;
       $("openTrust").hidden = !c.homeCity;
-      $("localTrust").textContent = `${standing(c.trust)} · ${c.trust} · View reports`;
+      $("localTrust").textContent = `${standing(c.trust)} · ${c.trust} · ${c.sponsored ? "Funded" : "Reports"}`;
       $("openTrust").classList.toggle("bad", c.trust < 0);
     },
     draw() {
@@ -28,6 +28,11 @@ export function trustPanel(ui: Ui): PanelSpec {
         : score < 20 ? `Rescued civilians can volunteer. Earn ${20 - score} more trust for walk-in applicants.`
         : score < 40 ? "Residents may approach you each week. Reach 40 for more frequent introductions."
         : "Residents regularly recommend you to potential recruits.";
+      $("sponsorGoal").textContent = c.sponsored ? "Recognised on day " + c.recognitionDay + " · Next grant in " + c.nextGrant + " days"
+        : "Government recognition · " + (RECOGNITION_TRUST - score) + " more trust needed to reach " + RECOGNITION_TRUST;
+      const progress = $("trustProgress") as HTMLProgressElement;
+      progress.max = RECOGNITION_TRUST;
+      progress.value = c.sponsored ? RECOGNITION_TRUST : Math.max(0, score);
       help.hidden = score >= 0 || !c.bases.length;
       help.disabled = c.day < c.reliefDay;
       help.textContent = help.disabled ? "Shelter requests relayed · Available tomorrow" : "Relay shelter requests (+1 trust)";

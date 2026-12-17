@@ -197,6 +197,13 @@ function evacReadout(b: Battle) {
   const moving = people.filter(c => c.status === "guided").length;
   const deaths = people.filter(c => c.status === "dead").length;
   const danger = people.filter(c => c.threatened).length;
+  if (b.rescue?.departure) {
+    const outside = b.humans.filter(u => alive(u) && !b.returnsHome(u)).length;
+    const unknown = people.length - safe - deaths - (b.outcome ? 0 : moving);
+    const time = b.outcome ? "" : `Bus · Turn ${b.turn}/${b.rescue.departure} · ${outside} outside · `;
+    return time + `${safe} aboard · ${deaths} dead · ${unknown} missing` +
+      (!b.outcome ? ` · ${moving} moving` + (danger ? ` · ${danger} in danger` : "") : "");
+  }
   return `Evacuated ${safe}/${people.length}${deaths ? " · " + deaths + " dead" : ""}${danger ? " · " + danger + " in danger" : ""}${moving ? " · " + moving + " en route" : ""}`;
 }
 
@@ -207,6 +214,14 @@ function refreshEvac(b: Battle) {
   const complete = people.every(c => c.status === "safe");
   button.textContent = (complete ? "✓ " : "◇ ") + evacReadout(b);
   button.classList.toggle("complete", complete);
+  if (b.rescue?.departure) {
+    $("abandon").textContent = "Extract team";
+    button.classList.toggle("bad", b.turn >= b.rescue.departure - 1);
+  } else {
+    button.classList.remove("bad");
+    if (!$("abandon").classList.contains("bad")) $("abandon").textContent =
+      host?.prologue.mission?.kind === "raid" && b.aliens.some(a => a.mind?.rank === "leader" && !conscious(a)) ? "Extract relay" : "Run for it";
+  }
 }
 
 $("evacSite").addEventListener("click", () => {
@@ -233,7 +248,7 @@ function districtBrief(p: Prologue) {
     ? `<label>District <select id="districtChoice">${options}</select></label>`
     : `<b>${district.name}</b>`;
   return `<p>${area} · ${district.brief}</p>
-    <p><b>Optional rescue</b> · Move next to an amber diamond to help. Civilians return to the turquoise pickup marker each round. Select Evacuated to cycle reports. If a civilian is in danger, help them or stop the adjacent alien before ending your turn. Clearing all aliens saves everyone still alive. If you withdraw, only civilians who reached pickup are safe.</p>${sceneOptions()}`;
+    ${p.battle.rescue?.departure ? "<p><b>Convoy pickup</b> · Move alongside amber diamonds to guide civilians. They board at the end of each turn. Select the bus count to cycle reports. Rescuers must be conscious, on the same level and within three tiles in clear sight of pickup. Extract team leaves immediately.</p>" : `<p><b>Optional rescue</b> · Move next to an amber diamond to help. Civilians return to the turquoise pickup marker each round. Select Evacuated to cycle reports. If a civilian is in danger, help them or stop the adjacent alien before ending your turn. Clearing all aliens saves everyone still alive. If you withdraw, only civilians who reached pickup are safe.</p>`}${sceneOptions()}`;
 }
 
 /** The level name, and which way there are aliens in view that this level hides. */
@@ -428,6 +443,7 @@ function structure(i: number, breach?: number): string {
 
 function defaultHint(): string {
   if (!battle) return "";
+  if (auto && battle?.rescue?.departure) return `<span class="dim">Autoplay is guiding civilians back to the bus.</span>`;
   if (auto) return `<span class="dim">Autoplay is fighting ${DOCTRINES[auto.doctrine].name.toLowerCase()}ly. Take over, or open the timeline to take command from an earlier round.</span>`;
   if (battle.side !== "human") return `<span class="dim">Alien activity…</span>`;
   if (!selected) return `<span class="dim">Pick one of your people.</span>`;
@@ -664,7 +680,7 @@ function apply(e: BattleEvent): number {
       return 0.6;
     }
     case "turn":
-      banner(e.side === "alien" ? "Alien activity" : `Turn ${e.number}`);
+      banner(e.side === "alien" ? "Alien activity" : e.number === b.rescue?.departure ? "Last turn · Return to pickup" : `Turn ${e.number}`);
       if (e.side === "human") {
         view.aftermath.beginRound(e.number);
         $("turnNo").textContent = String(e.number);
@@ -1146,7 +1162,7 @@ function brief(p: Prologue) {
        ${districtBrief(p)}
        ${m.reads?.length ? `<h2>What we can tell</h2><ul class="reads">${m.reads.map((r) => `<li>${escape(r)}</li>`).join("")}</ul>` : ""}
        <ul class="squadlist">${team.join("")}</ul>
-       <p class="dim">Fleeing from the battlefield keeps half of what you found. Anyone who falls here is gone for good.${p.battle.humanLeader !== null ? " Lose whoever leads (★) and the rest are shaken for a while." : ""}</p>`,
+       <p class="dim">${p.battle.rescue?.departure ? "No penalty for extracting early." : "Fleeing from the battlefield keeps half of what you found."} Anyone who falls here is gone for good.${p.battle.humanLeader !== null ? " Lose whoever leads (★) and the rest are shaken for a while." : ""}</p>`,
       [{ label: "Begin", go: true, run: beginCombat }],
     );
     return;
@@ -1188,8 +1204,12 @@ function results(o: Outcome) {
   timeline.played(b, b.turn, false);
   refreshAuto();
   const m = host?.prologue.mission;
-  const t = (m?.outcomes ?? OUTCOME_TEXT)[o];
-  const survivors = b.humans.filter(alive);
+  const relay = m?.kind === "raid" && o === "fled" && b.aliens.some(a => a.mind?.rank === "leader" && !conscious(a));
+  const survivors = b.humans.filter(u => b.returnsHome(u));
+  const t = relay ? { title: "Command disrupted", text: "Relay recovered · +1 power cell. Activity falls, but aliens remain." }
+    : b.rescue?.departure && o === "fled" && b.rescue.people.some(c => c.status === "safe")
+    ? { title: "Evacuation complete", text: "The convoy is clear. The district remains at risk." }
+    : (m?.outcomes ?? OUTCOME_TEXT)[o];
   if (!settled) {
     const all = m?.countSpoils ? battleSpoils(b, o) : (m?.spoils ?? SPOILS)[o];
     // Autoplay doesn't search the dead as carefully as you would.
@@ -1203,20 +1223,20 @@ function results(o: Outcome) {
     gear: { weapon: u.weapon, ammo: u.ammo, clips: u.clips ?? 0, tools: u.tools.map((t) => ({ ...t })) },
     deeds: { ...(u.deeds ?? emptyDeeds()) },
   }));
-  const fallen = b.humans.filter((u) => !alive(u)).map((u) => ({ id: u.id, name: u.name, role: u.role, deeds: { ...(u.deeds ?? emptyDeeds()) } }));
+  const fallen = b.humans.filter((u) => !b.returnsHome(u)).map((u) => ({ id: u.id, name: u.name, role: u.role, deeds: { ...(u.deeds ?? emptyDeeds()) } }));
   const commanderDown = b.aliens.some((a) => a.mind?.rank === "leader" && !conscious(a));
   const rescued = b.rescue?.people.filter(c => c.status === "safe").length ?? 0;
   const civilianDeaths = b.rescue?.people.filter(c => c.status === "dead").length ?? 0;
   const result: CombatResult = { rescued, civilianDeaths, outcome: o, recovered, survivors: survivors.length, turns: b.turn, people, fallen, tally: { ...b.tally }, commanderDown };
   const won = o === "captured" || o === "killed";
   const trust = host?.trustPreview?.(result);
-  const rescueLine = (b.rescue ? `<p><b>${evacReadout(b)}</b> · Optional rescue</p>` : "") +
+  const rescueLine = (b.rescue ? `<p><b>${evacReadout(b)}</b> · ${b.rescue.departure ? survivors.length + "/" + b.humans.length + " rescuers returned" : "Optional rescue"}</p>` : "") +
     (trust ? `<p>${escape(trust)}</p>` : "");
   const lookBack = rewindable() ? [{ label: "Look back", run: () => openTimeline() }] : [];
   const roll = b.humans
     .map((u) => {
       const line = u.deeds ? fightLine(u.deeds) : "";
-      return `<li>${faceImg(u)}${escape(u.name)} <span class="${alive(u) ? "dim" : "bad"}">${alive(u) ? `${u.health}/${u.stats.health} HP` : "killed"}</span>${line ? `<div class="dim">${escape(line)}</div>` : ""}</li>`;
+      return `<li>${faceImg(u)}${escape(u.name)} <span class="${b.returnsHome(u) ? "dim" : "bad"}">${b.returnsHome(u) ? `${u.health}/${u.stats.health} HP` : alive(u) ? "left behind" : "killed"}</span>${line ? `<div class="dim">${escape(line)}</div>` : ""}</li>`;
     })
     .join("");
   if (m) {
@@ -1287,7 +1307,7 @@ function refreshAuto() {
   const b = battle;
   if (!b) return;
   $("autoBar").hidden = !auto;
-  if (auto) $("autoState").textContent = `Autoplay · ${DOCTRINES[auto.doctrine].name}`;
+  if (auto) $("autoState").textContent = b.rescue?.departure ? "Autoplay · Rescue" : `Autoplay · ${DOCTRINES[auto.doctrine].name}`;
   ($("autoSpeed") as HTMLButtonElement).textContent = `×${speed}`;
   ($("takeOver") as HTMLButtonElement).disabled = !auto || !!b.outcome;
   ($("autoSkip") as HTMLButtonElement).disabled = !auto || !!b.outcome;
@@ -1304,6 +1324,9 @@ function refreshAuto() {
 }
 
 /** Works out the odds from simulated fights, a few at a time so the screen stays alive, then offers the choice. */
+function autoBrief(d: Doctrine) {
+  return battle?.rescue?.departure ? "Rescue priority · Help nearby civilians and return early if the team spots danger. The convoy can leave before everyone boards." : DOCTRINES[d].blurb;
+}
 function startAutoplay() {
   const b = battle;
   if (!b || busy() || timeline.locked(b)) return;
@@ -1312,8 +1335,8 @@ function startAutoplay() {
   const n = { clean: 0, losses: 0, disaster: 0 };
   const base = Math.floor(Math.random() * 2 ** 31);
   let done = 0;
-  const title = `Autoplay: ${DOCTRINES[d].name}`;
-  modal(title, `<p>${DOCTRINES[d].blurb}</p><p class="dim" id="riskProgress">Your people are weighing it up…</p>`, [{ label: "Not now", run: () => estimating++ }]);
+  const title = b.rescue?.departure ? "Autoplay · Rescue" : `Autoplay: ${DOCTRINES[d].name}`;
+  modal(title, `<p>${autoBrief(d)}</p><p class="dim" id="riskProgress">Your people are weighing it up…</p>`, [{ label: "Not now", run: () => estimating++ }]);
   const step = () => {
     if (token !== estimating || $("combatModal").hidden) return;
     n[simulate(b, d, base + done * 7919)]++;
@@ -1339,11 +1362,11 @@ function offer(d: Doctrine, odds: { clean: number; losses: number; disaster: num
         ? "They've met these before, but not often. Take it with a pinch of salt."
         : "They know this enemy well.";
   modal(
-    `Autoplay: ${DOCTRINES[d].name}`,
-    `<p>${DOCTRINES[d].blurb}</p>
+    battle?.rescue?.departure ? "Autoplay · Rescue" : `Autoplay: ${DOCTRINES[d].name}`,
+    `<p>${autoBrief(d)}</p>
      <h2>What your people reckon</h2>
      <dl class="risk">
-       <dt>Clean win</dt><dd class="good">${oddsText(odds.clean, spread)}</dd>
+       <dt>${battle?.rescue?.departure ? "Rescues with team intact" : "Clean win"}</dt><dd class="good">${oddsText(odds.clean, spread)}</dd>
        <dt>Someone lost, or no result</dt><dd>${oddsText(odds.losses, spread)}</dd>
        <dt>Disaster</dt><dd class="bad">${oddsText(odds.disaster, spread)}</dd>
      </dl>
@@ -1369,7 +1392,7 @@ function beginAuto(d: Doctrine, skip: boolean) {
   view.showReach([]);
   $("intelKey").hidden = true;
   view.showPath([], true);
-  log(`Autoplay takes over: ${DOCTRINES[d].name.toLowerCase()}.`);
+  log(battle.rescue?.departure ? "Autoplay starts rescue." : `Autoplay takes over: ${DOCTRINES[d].name.toLowerCase()}.`);
   if (skip) return skipToEnd();
   refreshHud();
   autoRound();
@@ -1577,14 +1600,27 @@ for (const btn of $("actions").querySelectorAll<HTMLButtonElement>("button[data-
 $("kneel").addEventListener("click", () => !busy() && selected && act(battle!.kneel(selected.id)));
 $("reload").addEventListener("click", () => !busy() && selected && act(battle!.reload(selected.id)));
 $("nextUnit").addEventListener("click", () => !busy() && nextUnit());
+function confirmDeparture(finalTurn: boolean, leave: () => void) {
+  const b = battle!;
+  const missing = b.humans.filter(u => alive(u) && !b.returnsHome(u)).map(u => escape(u.name));
+  modal(finalTurn ? "Last turn · Bus leaving" : "Extract team?",
+    `<p>${evacReadout(b)}</p><p>${missing.length ? "Left behind permanently · " + missing.join(", ") : "Every living rescuer is at pickup."}</p>
+     <p>${finalTurn ? "Guided civilians have one last move." : "The convoy leaves immediately."} Anyone still en route will be unaccounted for.</p>`,
+    [{ label: "Keep playing", go: true, run: () => {} }, { label: "Depart", run: leave }]);
+}
+
 $("endTurn").addEventListener("click", () => {
   if (busy()) return;
+  if (battle!.turn === battle!.rescue?.departure) return confirmDeparture(true, finishRound);
+  finishRound();
+});
+function finishRound() {
   mode = "move";
   const round = battle!.turn;
   act(battle!.endTurn());
   timeline.played(battle!, round, false);
   refreshAuto();
-});
+}
 $("camLeft").addEventListener("click", () => cam.turn(-45));
 $("camRight").addEventListener("click", () => cam.turn(45));
 $("camIn").addEventListener("click", () => cam.zoomBy(1 / 1.25));
@@ -1599,8 +1635,9 @@ $("lvDown").addEventListener("click", () => showLevel(view.level - 1));
   let timer = 0;
   b.addEventListener("click", () => {
     if (busy()) return;
+    if (battle!.rescue?.departure) return confirmDeparture(false, () => act(battle!.abandon()));
     if (!timer) {
-      b.textContent = "Press again to flee";
+      b.textContent = b.textContent === "Extract relay" ? "Confirm extraction" : "Press again to flee";
       b.classList.add("bad");
       timer = window.setTimeout(() => {
         timer = 0;
@@ -1705,6 +1742,9 @@ export function openCombat(h: CombatHost): void {
   $("timelinePanel").hidden = true;
   // The first night is played by hand.
   $("autoBox").hidden = !h.prologue.mission;
+  $("doctrine").hidden = !!battle.rescue?.departure;
+  $("autoplay").textContent = battle.rescue?.departure ? "Autoplay rescue" : "Autoplay";
+  $("autoplay").title = battle.rescue?.departure ? "Guide nearby civilians and withdraw early when threatened" : "Let your people fight in this style";
   refreshAuto();
   $("combatLog").replaceChildren();
   $("missionPlace").textContent = `${h.prologue.city.name} · ${DISTRICTS[battle.map.district].name} · ${h.prologue.light}, ${h.prologue.clock}`;
@@ -1712,6 +1752,18 @@ export function openCombat(h: CombatHost): void {
   $("missionName").textContent = h.prologue.mission?.title.split(":")[0] ?? "Prologue";
   $("objectiveMain").textContent = several ? "Kill them, or stun them to take them alive." : "Kill the alien, or stun it with the baton to take it alive.";
   $("objectiveNote").textContent = several ? "Bring down the one giving orders and the rest come apart for a while." : "Taken alive, it's worth far more.";
+  const kind = h.prologue.mission?.kind;
+  if (kind === "evacuation") {
+    $("objectiveMain").textContent = "Guide civilians to the bus. No kills needed.";
+    $("objectiveNote").textContent = "Finish turn " + battle.rescue!.departure + " on turquoise tiles or extract early.";
+  } else if (kind === "raid") {
+    $("objectiveMain").textContent = "Disable the crested leader. Extract the relay.";
+    $("objectiveNote").textContent = "Clear the squad for full salvage.";
+  } else if (kind === "infestation") {
+    $("objectiveMain").textContent = "Clear the infestation. Kill or stun the pack.";
+  } else if (kind === "investigation") {
+    $("objectiveNote").textContent = "Trace the scout's route through two neighbourhoods.";
+  }
   $("turnNo").textContent = String(battle.turn);
   view.clearUnits();
   buildScene();

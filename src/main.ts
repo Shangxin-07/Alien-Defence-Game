@@ -6,7 +6,7 @@ import { Color, PerspectiveCamera, Raycaster, Scene, Vector2, Vector3, WebGLRend
 import { ROOMS } from "./base/rooms";
 import { fitToWork } from "./campaign/staff";
 import { closeBase, openBase } from "./base/screen";
-import { BaseRecord, Campaign, Completion } from "./campaign/campaign";
+import { BaseRecord, Campaign, Completion, GRANT, GRANT_DAYS } from "./campaign/campaign";
 import { BaseMarks } from "./geoscape/baseMarks";
 import { BIOMES, BIOME_ORDER, biomeAt } from "./geoscape/biomes";
 import { blocAt } from "./geoscape/blocs";
@@ -26,6 +26,7 @@ import { recruitPanel } from "./ui/panels/recruit";
 import { scavengePanel } from "./ui/panels/scavenge";
 import { sightingsPanel } from "./ui/panels/sightings";
 import { staffPanel } from "./ui/panels/staff";
+import { communityPanel } from "./ui/panels/community";
 import { recoveryPanel } from "./ui/panels/recovery";
 import { threatPanel } from "./ui/panels/threat";
 import { trustPanel } from "./ui/panels/trust";
@@ -74,7 +75,7 @@ const host: FightHost = {
   },
   returnToGlobe() {
     screen.hidden = false;
-    view.enabled = !campaign.homeCity;
+    view.enabled = !inCity();
     resize();
   },
   news: () => completed([]),
@@ -90,7 +91,16 @@ const host: FightHost = {
 const trust = new Panel(trustPanel(host));
 const sightings = new Panel(sightingsPanel(host));
 const scavenging = new Panel(scavengePanel(host));
-const recovery = new Panel(recoveryPanel(host));
+const community = new Panel(communityPanel(host));
+const recovery = new Panel(recoveryPanel(host, area => {
+  recovery.hide();
+  community.show(area);
+}));
+$("openCommunity").addEventListener("click", () => trust.hide());
+$("aidReports").onclick = () => {
+  community.hide();
+  trust.show();
+};
 const threats = new Panel(threatPanel(host, area => {
   threats.hide();
   scavenging.show("search", area);
@@ -103,10 +113,49 @@ const threats = new Panel(threatPanel(host, area => {
   recovery.show(area);
 }));
 const panels = [recruitPanel, armouryPanel, allocationPanel, staffPanel, techPanel].map((make) => new Panel(make(host)));
-panels.push(scavenging, sightings, trust, threats, recovery);
-for (const button of document.querySelectorAll(".lockedGeo")) {
-  button.addEventListener("click", () => toast("You are currently limited to this city."));
+panels.push(scavenging, sightings, trust, threats, recovery, community);
+let surveying = false;
+const inCity = () => !!campaign.homeCity && !surveying;
+const geoButtons = document.querySelectorAll<HTMLButtonElement>(".lockedGeo");
+for (const button of geoButtons) {
+  button.addEventListener("click", () => {
+    if (!campaign.sponsored) return toast("You are currently limited to this city.");
+    surveying = true;
+    const base = campaign.bases[0];
+    if (screen.hidden) leaveBase(base);
+    picked = { kind: "base", id: base.id };
+    globe.hideMarker();
+    refresh();
+    resize();
+    view.flyTo(base.lat, base.lon);
+  });
 }
+$("backToCity").onclick = () => {
+  surveying = false;
+  refresh();
+};
+
+function showRecognition() {
+  const contact = $("recognition");
+  contact.hidden = !campaign.recognitionPending || screen.hidden || !campaign.bases.length || !!campaign.ambush;
+  if (contact.hidden) return;
+  host.closePanels();
+  setRate(0);
+  $("contactCity").textContent = campaign.homeCity!.name + " · The city government has contacted your resistance.";
+  $("grantTerms").textContent = money(GRANT) + " received · " + money(GRANT) + " every " + GRANT_DAYS + " days";
+  $("continueCity").focus();
+}
+function acknowledgeGrant() {
+  campaign.recognitionPending = false;
+  surveying = false;
+  persist();
+  refresh();
+}
+$("continueCity").onclick = acknowledgeGrant;
+$("reviewSupplies").onclick = () => {
+  acknowledgeGrant();
+  scavenging.show();
+};
 const ambush = ambushDialog(host);
 
 // ---------- Picking ----------
@@ -297,7 +346,9 @@ function refreshBases() {
   const mats = MATERIALS.filter((m) => s[m]).map((m) => ` · ${s[m]} ${SUPPLY_NAMES[m].toLowerCase()}`).join("");
   $("globeSupplies").textContent = `${s.food} food (${days === Infinity ? "—" : `${days}d`}) · ${s.medicine} med · ${s.scrap} scrap · ${s.fuel} fuel · ${s.ammo} clips${mats}`;
   $("globeSupplies").className = days < 3 ? "bad" : "";
-  if (campaign.homeCity) {
+  $("grantStatus").hidden = !campaign.sponsored;
+  $("grantStatus").textContent = "Government grant · " + money(GRANT) + " in " + campaign.nextGrant + "d";
+  if (campaign.homeCity && inCity()) {
     renderCity(campaign, campaign.homeCity, {
       found, enterBase, scavenge: (id, area) => scavenging.show(id, area), respond: id => sightings.show(id),
     });
@@ -358,19 +409,23 @@ function lightText(ll: LatLon): string {
 
 /** Redraws everything on the geoscape that follows the campaign: the command panel, the survey and any open panel. */
 function refresh() {
-  const local = !!campaign.homeCity;
+  const local = inCity();
+  $("backToCity").hidden = !surveying;
+  $("phaseLabel").textContent = campaign.sponsored ? "Reclamation  /  02" : "Local resistance  /  01";
+  for (const button of geoButtons) button.setAttribute("aria-disabled", String(!campaign.sponsored));
   screen.classList.toggle("cityMode", local);
   screen.classList.toggle("choosingCity", choosingCity());
   $("origin").hidden = !choosingCity();
   $("replayPrologue").hidden = choosingCity();
   $("cityMap").hidden = !local;
   $("commandTitle").textContent = local ? "City command" : "Geoscape";
-  $("commandScope").textContent = local ? "Survival · " + SURVIVAL[campaign.survival].label : choosingCity() ? "Choose your starting city" : "Global defence network";
+  $("commandScope").textContent = campaign.sponsored ? "Reclamation · " + campaign.homeCity!.name : local ? "Survival · " + SURVIVAL[campaign.survival].label : choosingCity() ? "Choose your starting city" : "Global defence network";
   view.enabled = !screen.hidden && !local;
   refreshBases();
   if (!local) refreshSurvey();
   for (const p of panels) p.refresh();
   ambush.check();
+  showRecognition();
   lastClock = "";
 }
 
@@ -422,7 +477,7 @@ function enterBase(b: BaseRecord) {
       campaign.open(b);
       persist();
       // A run in trouble pulls you out of the base to deal with it.
-      if (call || campaign.ambush) window.setTimeout(() => {
+      if (call || campaign.ambush || campaign.recognitionPending) window.setTimeout(() => {
         if (call) setRate(0);
         leaveBase(b);
         completed([]);
@@ -433,7 +488,7 @@ function enterBase(b: BaseRecord) {
       campaign.settle(b);
       persist();
     },
-    leave: () => leaveBase(b),
+    leave: () => { surveying = false; leaveBase(b); },
   });
 }
 
@@ -470,6 +525,7 @@ $("replayPrologue").addEventListener("click", () => playPrologue(host));
     timer = 0;
     b.textContent = label;
     b.classList.remove("bad");
+    surveying = false;
     campaign = new Campaign();
     survival.value = "hard";
     previewSurvival();
@@ -525,7 +581,7 @@ function frame(now: number) {
   const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
   last = now;
   requestAnimationFrame(frame);
-  if (screen.hidden || saves.open || sightings.isOpen || trust.isOpen || threats.isOpen || recovery.isOpen) {
+  if (screen.hidden || !$("recognition").hidden || saves.open || sightings.isOpen || trust.isOpen || threats.isOpen || recovery.isOpen || community.isOpen) {
     if (clock.rate > 5) setRate(5);
     return;
   }
@@ -551,7 +607,7 @@ function frame(now: number) {
       ambush.check();
     }
   }
-  if (campaign.homeCity) return updateHud();
+  if (inCity()) return updateHud();
   view.update(dt, now);
   globe.setSun(subsolarPoint(clock.time));
   globe.setBorderOpacity(0.85 * Math.min(1, Math.max(0, (3.3 - view.distance) / 0.8)));

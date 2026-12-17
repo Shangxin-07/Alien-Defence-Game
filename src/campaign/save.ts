@@ -1,3 +1,5 @@
+import { Community, newCommunity, validateCommunity } from "./community";
+import { MISSIONS } from "../missions";
 import type { TrustEntry } from "./trust";
 import { CALM_DAYS, DELIVERY_DAYS, Recovery, newRecovery } from "./recovery";
 import { AREAS, ThreatState, areaOf, createThreat } from "./threat";
@@ -47,9 +49,12 @@ export interface SavedCampaign {
   homeCity?: string;
   threat?: ThreatState;
   recovery?: Recovery[];
+  community?: Community;
   survival?: Survival;
   localAid?: string;
   trust?: number;
+  recognitionDay?: number;
+  recognitionPending?: boolean;
   trustLog?: TrustEntry[];
   reliefDay?: number;
   rescuesSinceVolunteer?: number;
@@ -76,9 +81,12 @@ export function toSave(c: Campaign): SavedCampaign {
     homeCity: c.homeCity?.name,
     threat: c.threat,
     recovery: c.recovery,
+    community: c.community,
     survival: c.survival,
     localAid: c.localAid,
     trust: c.trust,
+    recognitionDay: c.recognitionDay,
+    recognitionPending: c.recognitionPending,
     trustLog: c.trustLog,
     reliefDay: c.reliefDay,
     rescuesSinceVolunteer: c.rescuesSinceVolunteer,
@@ -125,6 +133,14 @@ export function restore(c: Campaign, data: SavedCampaign): void {
   c.localAid = data.localAid ?? "";
   c.survival = data.survival && Object.hasOwn(SURVIVAL, data.survival) ? data.survival : "hard";
   c.homeCity = CITIES.find(city => city.name === data.homeCity);
+  if (data.recognitionDay !== undefined) {
+    if (!c.homeCity || !Number.isSafeInteger(data.recognitionDay) || data.recognitionDay < 0 || data.recognitionDay > c.day)
+      throw new Error("Invalid recognition date");
+    c.recognitionDay = data.recognitionDay;
+    c.recognitionPending = data.recognitionPending === true;
+  } else c.checkRecognition();
+  c.community = data.community ?? newCommunity();
+  validateCommunity(c.community);
   c.recovery = data.recovery ?? newRecovery();
   if (c.recovery.length !== AREAS.length || c.recovery.some(r =>
     [r.contacted, r.repaired, r.open, r.warning].some(b => typeof b !== "boolean") ||
@@ -156,7 +172,12 @@ export function restore(c: Campaign, data: SavedCampaign): void {
   c.ids.candidate = data.nextCandidate ?? 1;
   if (data.calls) c.calls.push(...data.calls);
   if (c.homeCity) {
+    for (const call of [...c.calls, ...c.runs.flatMap(r => r.call ? [r.call] : [])]) {
+      if (call.kind !== undefined && !Object.prototype.hasOwnProperty.call(MISSIONS, call.kind)) throw new Error("Invalid mission");
+    }
     for (const r of c.runs) {
+      if (r.site === "community" && (r.area === undefined || r.team.length !== 1 || r.daysLeft !== 1 ||
+          r.call || r.ambush || r.patrol || r.repair || r.search || r.recruit)) throw new Error("Invalid community project");
       if (r.patrol && (r.area === undefined || r.site !== "sighting" || r.call)) throw new Error("Invalid patrol");
       if (r.area !== undefined) continue;
       if (r.call) r.area = areaOf(r.call);

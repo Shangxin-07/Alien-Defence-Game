@@ -73,10 +73,44 @@ function friendInTheWay(b: Battle, u: Unit, t: Point): boolean {
 
 const hasBaton = (u: Unit) => u.tools.some((t) => t.tool.kind === "stun");
 
-/** Plays your side's turn in the doctrine's style, then ends it. Returns everything that happened. */
+/** Leave room for the team behind you and turn back before the deadline. */
+function convoyRound(b: Battle): BattleEvent[] {
+  const events: BattleEvent[] = [];
+  const site = b.rescue!;
+  const dangerous = () => knownThreats(b).length > 0 || b.humans.some(u => !conscious(u));
+  const saved = site.people.some(c => c.status === "safe");
+  const recall = () => b.turn >= site.departure! - 2 || dangerous() || (saved && b.turn >= 3);
+  const home = b.map.reach(site.pickup, Infinity, new Set()).cost;
+  const waiting = () => site.people.filter(c => c.status === "sheltering" || c.status === "fleeing");
+  for (const u of b.humans.filter(conscious)) {
+    if (b.outcome) break;
+    const target = recall() ? null : nearest(u, waiting());
+    const here = b.map.idx(u.x,u.y,lvl(u));
+    const aboard = b.atPickup(u);
+    const { cost } = b.reach(u);
+    let best: Point | undefined, score = Infinity;
+    for (let i = 0; i < cost.length; i++) {
+      if (!Number.isFinite(cost[i]) || !cost[i]) continue;
+      const p = b.map.at(i);
+      if (!target && aboard && (!b.atPickup(p) || home[i] >= home[here])) continue;
+      if (target && home[i] > u.stats.tu * .55) continue;
+      const value = (target ? dist(p, target) : b.atPickup(p) ? home[i] - 100 : home[i]) + cost[i] / 1000;
+      if (value < score) { best = p; score = value; }
+    }
+    if (best) events.push(...b.move(u.id, best));
+  }
+  if (b.outcome) return events;
+  const aboard = b.humans.filter(alive).every(u => b.returnsHome(u));
+  const done = !waiting().length && !site.people.some(c => c.status === "guided");
+  const leave = done || (recall() && (saved || dangerous()) && (dangerous() || !site.people.some(c => c.status === "guided")));
+  events.push(...(aboard && leave ? b.abandon() : b.endTurn()));
+  return events;
+}
+
 export function playRound(b: Battle, doctrine: Doctrine, rand: () => number): BattleEvent[] {
   const out: BattleEvent[] = [];
   if (b.outcome || b.side !== "human") return out;
+  if (b.rescue?.departure) return convoyRound(b);
   const threats = knownThreats(b);
   // Whoever's closest to trouble goes first.
   const order = b.humans.filter(conscious).sort((p, q) => {
@@ -299,8 +333,8 @@ export function simulate(b: Battle, doctrine: Doctrine, seed: number): "clean" |
   const f = b.fork(seed);
   const start = f.humans.filter(alive).length;
   playOut(f, doctrine, mulberry32(seed ^ 0x9e3779b9));
-  const lost = start - f.humans.filter(alive).length;
-  const won = f.outcome === "captured" || f.outcome === "killed";
+  const lost = start - f.humans.filter(u => f.returnsHome(u)).length;
+  const won = f.rescue?.departure ? f.rescue.people.some(c => c.status === "safe") : f.outcome === "captured" || f.outcome === "killed";
   if (f.outcome === "wiped" || (lost && lost * 2 >= start)) return "disaster";
   return won && !lost ? "clean" : "losses";
 }

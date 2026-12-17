@@ -211,8 +211,21 @@ export const canFire = (u: Unit) => !!u.weapon && (usesHeat(u) ? !u.overheated :
 export class Battle {
   rescue?: Rescue;
 
-  addRescue(start: Point) {
-    this.rescue = rescueSite(this.map, start, this.units);
+  addRescue(start: Point, convoy = false) {
+    this.rescue = rescueSite(this.map, start, this.units, convoy);
+  }
+
+  atPickup(p: Point) {
+    const pickup = this.rescue?.pickup;
+    return !!pickup && lvl(p) === lvl(pickup) && dist(p, pickup) <= 3 && this.map.clearLine(p, pickup);
+  }
+
+  returnsHome(u: Unit) {
+    return alive(u) && (!this.rescue?.departure || (this.outcome !== "wiped" && conscious(u) && this.atPickup(u)));
+  }
+
+  private depart() {
+    this.finish(this.humans.some(u => this.returnsHome(u)) ? "fled" : "wiped");
   }
 
   private guide(u: Unit) {
@@ -812,6 +825,10 @@ export class Battle {
     this.events.push({ kind: "turn", side: "alien", number: this.turn });
     this.civilianDanger(true);
     this.evacuate();
+    if (this.rescue?.departure && this.turn >= this.rescue.departure) {
+      this.depart();
+      return this.flush();
+    }
     this.startTurn("alien");
     if (!this.outcome) this.alienTurn();
     if (!this.outcome) {
@@ -829,7 +846,7 @@ export class Battle {
   /** Run for it. The alien keeps its tech. */
   abandon(): BattleEvent[] {
     this.events = [];
-    if (!this.outcome) this.finish("fled");
+    if (!this.outcome) this.rescue?.departure ? this.depart() : this.finish("fled");
     return this.flush();
   }
 
@@ -1251,7 +1268,7 @@ export class Battle {
       this.onFall(u);
     }
     const aliens = this.aliens;
-    if (!aliens.some(conscious)) return this.finish(aliens.some(alive) ? "captured" : "killed");
+    if (!this.rescue?.departure && !aliens.some(conscious)) return this.finish(aliens.some(alive) ? "captured" : "killed");
     if (!this.humans.some(conscious)) return this.finish("wiped");
   }
 

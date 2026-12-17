@@ -1,3 +1,4 @@
+import { briefFor } from "../missions";
 import type { Run } from "./scavenge";
 import { Call, HOUR_MS, TRAIL_HOURS, freshness, travelHours } from "./sightings";
 
@@ -39,7 +40,7 @@ export function advanceTravel(state: TravelState, until: number, returnHome: (ru
     const call = next.call!;
     if (state.rand() < freshness(call, at)) {
       next.ambush = true;
-      state.news.push("It's still there, " + call.place);
+      state.news.push(briefFor(call).name + " · Team arrived " + call.place);
       break;
     }
     state.coldTrail(call, at - call.at >= TRAIL_HOURS * HOUR_MS);
@@ -57,7 +58,7 @@ export function advanceTravel(state: TravelState, until: number, returnHome: (ru
     else if (!call.heard && call.at <= reached) {
       call.heard = true;
       state.heardCall(call);
-      state.news.push(call.caller + " has seen something " + call.place + ", " + call.km + " km away");
+      state.news.push(briefFor(call).name + " · " + call.caller + " needs help " + call.place + ", " + call.km + " km away");
     }
   }
   return stopped;

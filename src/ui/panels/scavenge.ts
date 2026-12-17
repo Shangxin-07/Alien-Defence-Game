@@ -9,7 +9,7 @@ import type { PanelSpec, Ui } from "../panel";
 import { fillTeam, teamNames } from "../people";
 
 /** Runs that belong on the scavenging panel: out for supplies, or searching for places. */
-const scavenging = (r: Run) => !r.recruit && !r.call && !r.repair && !r.patrol;
+const scavenging = (r: Run) => !r.recruit && !r.call && !r.repair && !r.patrol && r.site !== "community";
 
 /** Scavenging: the stores, the black market, and sending people out for supplies or new places. */
 export function scavengePanel(ui: Ui): PanelSpec {
@@ -58,7 +58,8 @@ export function scavengePanel(ui: Ui): PanelSpec {
       sale.append(button);
     }
     market.append(sale);
-    const dealer = campaign.haggler();
+    $("marketTitle").textContent = campaign.sponsored ? "Government supplies · Fixed prices" : "Black market";
+    const dealer = campaign.sponsored ? null : campaign.haggler();
     if (dealer) {
       const note = document.createElement("div");
       note.className = "dim";
@@ -71,9 +72,9 @@ export function scavengePanel(ui: Ui): PanelSpec {
       const cost = campaign.buyCost(kind, n);
       const row = document.createElement("div");
       row.className = "sendrow";
-      const heat = campaign.market[kind];
+      const heat = campaign.sponsored ? 1 : campaign.market[kind];
       row.innerHTML = `<span class="dim"></span><button type="button"></button>`;
-      row.querySelector("span")!.textContent = `${n} ${kind} for ${money(cost)}${heat > 1.05 ? `, ${Math.round((heat - 1) * 100)}% over the going rate of ${money(MARKET_PRICE[kind])} a unit` : `, ${money(MARKET_PRICE[kind])} a unit`}`;
+      row.querySelector("span")!.textContent = `${n} ${kind} for ${money(cost)}${campaign.sponsored ? "" : heat > 1.05 ? `, ${Math.round((heat - 1) * 100)}% over the going rate of ${money(MARKET_PRICE[kind])} a unit` : `, ${money(MARKET_PRICE[kind])} a unit`}`;
       const b = row.querySelector("button")!;
       b.textContent = "Buy";
       const reason = campaign.checkBuy(kind, n);

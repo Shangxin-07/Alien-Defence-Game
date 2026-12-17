@@ -1,3 +1,4 @@
+import { fixedSite, MissionKind } from "../missions";
 import { STREETS } from "./scavenge";
 
 /**
@@ -9,7 +10,9 @@ import { STREETS } from "./scavenge";
 export const HOUR_MS = 3_600_000;
 
 /** Someone saw something. */
+
 export interface Call {
+  kind?: MissionKind;
   area?: number;
   id: number;
   /** Where, in words. */
@@ -68,7 +71,7 @@ export const travelHours = (km: number, by: Travel) => km / (by === "car" ? CAR_
 export const tripFuel = (km: number) => Math.ceil((2 * km) / KM_PER_FUEL);
 
 /** Chance the alien is still there, arriving at `when`. */
-export const freshness = (call: Call, when: number) => Math.max(0, 1 - (when - call.at) / (TRAIL_HOURS * HOUR_MS));
+export const freshness = (call: Call, when: number) => fixedSite(call) ? Number(when < call.at + TRAIL_HOURS * HOUR_MS) : Math.max(0, 1 - (when - call.at) / (TRAIL_HOURS * HOUR_MS));
 
 const CALLERS = [
   "A taxi driver", "Someone in a tower block", "A night-shift nurse", "Two kids on bikes", "A man walking his dog",

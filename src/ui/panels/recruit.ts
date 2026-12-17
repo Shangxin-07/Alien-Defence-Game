@@ -1,15 +1,25 @@
 import { attributeLine, skillLine } from "../../tactical/attributes";
 import { describeKit } from "../../campaign/armoury";
-import { WANT_TEXT } from "../../campaign/recruit";
+import { HIRE_COST, HIRE_ROLES, WANT_TEXT } from "../../campaign/recruit";
 import { WALK_IN_TRUST } from "../../campaign/campaign";
-import { $, summaryButton } from "../dom";
+import { $, money, summaryButton } from "../dom";
 import type { PanelSpec, Ui } from "../panel";
 
 export function recruitPanel(ui: Ui): PanelSpec {
+  const role = $("hireRole") as HTMLSelectElement;
+  const hire = $("hirePerson") as HTMLButtonElement;
+  for (const name of HIRE_ROLES) role.add(new Option(name, name));
+  hire.onclick = () => {
+    const p = ui.campaign.hire(role.value);
+    ui.persist();
+    ui.refresh();
+    ui.toast(p.name + " joined as " + p.role);
+  };
+
   function summary() {
     const { campaign } = ui;
     const text =
-      [campaign.candidates.length ? `${campaign.candidates.length} want to join` : "", campaign.pledges.length ? `${campaign.pledges.length} promises` : ""]
+      [campaign.sponsored ? "Hire by role" : "", campaign.candidates.length ? `${campaign.candidates.length} want to join` : "", campaign.pledges.length ? `${campaign.pledges.length} promises` : ""]
         .filter(Boolean)
         .join(" · ") || "Nobody waiting";
     summaryButton("openRecruit", "recruitSummary", !!campaign.bases.length, text);
@@ -17,6 +27,10 @@ export function recruitPanel(ui: Ui): PanelSpec {
 
   function draw() {
     const { campaign } = ui;
+    $("paidHiring").hidden = !campaign.sponsored;
+    hire.textContent = "Hire · " + money(HIRE_COST);
+    hire.disabled = campaign.funds < HIRE_COST;
+    $("hireTerms").textContent = (campaign.bases[0]?.name ?? "") + " · " + money(campaign.funds) + " available · One ration per day";
     const list = $("candidateList");
     list.replaceChildren();
     for (const c of campaign.candidates) {

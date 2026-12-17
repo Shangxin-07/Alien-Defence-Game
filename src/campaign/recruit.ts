@@ -14,6 +14,7 @@ export type Fulfillment = "food" | "medicine" | "family" | "revenge" | "bed" | "
 
 export interface Candidate {
   rescued?: boolean;
+  hired?: boolean;
   id: number;
   name: string;
   role: string;
@@ -103,6 +104,9 @@ const TRADES: Trade[] = [
   { role: "Shop worker", build: [0.75, 1], research: [0.8, 1], extra: { persuasion: [20, 50] } },
 ];
 
+export const HIRE_ROLES = TRADES.map(t => t.role);
+export const HIRE_COST = 100_000;
+
 export const FIRST = ["Aiko", "Bram", "Carmen", "Dev", "Esra", "Femi", "Gita", "Hugo", "Iris", "Joon", "Kemal", "Lucia", "Musa", "Nell", "Oskar", "Pita", "Rosa", "Sami", "Tariq", "Vera", "Wen", "Yara"];
 const LAST = ["Abara", "Berg", "Castillo", "Dube", "Engel", "Farouk", "Grant", "Hosseini", "Ito", "Jovanovic", "Kaur", "Lindqvist", "Mwangi", "Nakamura", "Oduya", "Popescu", "Quinn", "Rossi", "Tan", "Volkov"];
 
@@ -126,8 +130,9 @@ function tradesman(trade: Trade, q: number, rand: () => number): Profile {
 }
 
 /** Someone a recruiter met, with what they want. The better they are, the more they ask. */
-export function rollCandidate(id: number, base: number, day: number, rand: () => number): Candidate {
-  const trade = TRADES[Math.floor(rand() * TRADES.length)];
+export function rollCandidate(id: number, base: number, day: number, rand: () => number, role?: string): Candidate {
+  const trade = role === undefined ? TRADES[Math.floor(rand() * TRADES.length)] : TRADES.find(t => t.role === role);
+  if (!trade) throw new Error("Unknown trade");
   const q = rand();
   const name = `${FIRST[Math.floor(rand() * FIRST.length)]} ${LAST[Math.floor(rand() * LAST.length)]}`;
   const wants = (["food", "medicine", "family", "revenge", "bed"] as const)[Math.floor(rand() * 5)];

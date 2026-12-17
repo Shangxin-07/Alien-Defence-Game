@@ -7,6 +7,25 @@ tracking contacts, building bases and managing the war) and **tactical combat** 
 See [Campaign progression and country liberation](docs/design/campaign-progression.md) for the
 planned expansion from one city to a global resistance network.
 
+## City missions
+
+Check the call in **Sightings** before sending a team. A new city's first report is a
+standard sighting. The second is **Last bus out**. After that, calls rotate in shuffled groups.
+
+- **Last bus out** brings overwhelming opposition. Move alongside civilians, then give them
+  time to board. Rescuers must be conscious on the turquoise pickup tiles when the bus
+  leaves at the end of turn eight. **Extract team** leaves immediately. Every civilian aboard
+  counts, even if the squad is lost. Autoplay prioritises nearby people and an early exit.
+- **Investigation** traces a scout through two neighbourhoods. Arrive within eight hours to
+  gather reports even if the scout has moved on.
+- **Infestation** pits you against four aliens. Clearing them makes a larger dent in activity.
+  Ignoring or losing the fight lets the infestation spread locally.
+- **Command raid** targets the crested leader. Once the leader is down, **Extract relay**
+  earns a power cell and disrupts local activity. Only full clearance helps reopen services.
+
+Evacuations and infestations stay at the site for the full eight-hour response window.
+Sightings, raids and investigations can go cold earlier.
+
 ## City recovery
 
 After founding the shelter, open **City recovery** or choose **Recovery** in a neighbourhood's
@@ -18,8 +37,40 @@ services running. Suspended services reopen for free after three quiet days.
 
 Patrol teams can encounter aliens. Sending a patrol leaves distress calls unanswered unless
 you also dispatch a response team. Evacuating civilians earns trust even if the alien escapes,
-but a withdrawal leaves the streets dangerous. Reopening all six services keeps the campaign
-in the city.
+but a withdrawal leaves the streets dangerous. Restoring all six services is an independent local goal.
+
+## Community service
+
+Open **Local trust → Community service** or select a neighbourhood in **City recovery**.
+After contact and three quiet days, residents can accept help even before their service is
+repaired. Open services qualify too. A distress call, active encounter or service warning
+puts work on hold. No exact threat score is revealed.
+
+- Send one worker for a day to earn two trust. Projects use construction assignments and
+  are available every three days across the city. If conditions turn dangerous, the worker
+  returns without earning trust and you can try elsewhere.
+- Donate five food for one trust or two medicine for two trust. Each resource has a separate
+  seven-day citywide limit shared by manual and automated deliveries.
+- Auto-donation is optional for each resource. Farms, kitchens and clinics build up a surplus
+  after daily needs. Existing stock and purchases alone never trigger it. Deliveries go to
+  the first eligible area. Adjust reserves in the same panel. The defaults protect seven
+  days of food for everyone and five medicine, plus promises and medikit refills. Medicine
+  donations pause if someone is too wounded to work.
+
+All three activities count towards recognition. The shelter requests available below zero
+trust remain available even when every area is unsafe.
+
+## Government recognition
+
+At **40 local trust** the city government approaches you and Reclamation begins. Any number
+of services can be open, including zero. The clock pauses for the announcement. You receive
+$1 million immediately and every 30 days from that date. The first grant is automatic and
+cannot be repeated by losing and regaining trust. Older saves already at Proven qualify on load.
+
+Scavenging now offers government supplies at half the standard market price with no price
+increases. Hire a specialist by role for $100,000 in Recruitment. Each hire needs a daily ration.
+Keep answering calls, restoring services and fighting the remaining aliens. Use Geoscape to
+survey the world and City command to return. Additional base agreements are still planned.
 
 ## Status
 
@@ -37,13 +88,12 @@ pistol; running or dying brings nothing.
 **City command** opens after you play or skip the prologue. Establish one free hidden base in
 your chosen city. Use the street schematic to open the base, send scavengers, scout or answer
 a sighting. The command panel lists all sites and calls and lets you replay the prologue.
-The grey Geoscape button explains the city limit. This build has no regional unlock yet.
+The grey Geoscape button explains the city limit until recognition.
 The city update clears version one browser campaigns and their backups on startup.
 Version one files cannot be imported.
 
 - **Survival** defaults to Hard. Four people have four days of food before any rescue gifts.
-  Supported and Desperate change the opening stores and daily scouting chance. No monthly
-  grant arrives in the city. Scavenge for supplies and sell scrap for half its building value
+  Supported and Desperate change the opening stores and daily scouting chance. Funding starts at government recognition. Scavenge for supplies and sell scrap for half its building value
   in the black market. Scouts prioritise essential supplies as known stocks run low.
 - **Rescue civilians to recruit.** A survivor may share three food, contribute $15,000 or
   volunteer. At least one person offers to join within every five rescues. Review offers in

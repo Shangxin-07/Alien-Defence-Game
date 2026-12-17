@@ -726,6 +726,22 @@ export class TacticalView {
     if (!site) return;
     this.world(site.pickup, .093, this.pickup.position);
     this.pickup.visible = this.inSight(this.pickup.position, 0);
+    // Reuse small turquoise diamonds. Recheck sight lines after doors and walls change.
+    if (site.departure) {
+      let index = 0;
+      for (let dx = -3; dx <= 3; dx++) for (let dy = -3; dy <= 3; dy++) {
+        if (!dx && !dy) continue;
+        const p = { x: site.pickup.x + dx, y: site.pickup.y + dy, z: lvl(site.pickup) };
+        if (!b.map.walkable(p.x, p.y, p.z) || !b.atPickup(p)) continue;
+        if (!this.pickup.children[index]) {
+          const mark = new Mesh(this.pickup.geometry, this.pickup.material);
+          mark.scale.setScalar(.47);
+          this.pickup.add(mark);
+        }
+        this.pickup.children[index++].position.set(dx, 0, dy);
+      }
+      this.pickup.children.forEach((mark, i) => mark.visible = i < index);
+    }
     site.people.forEach((c,index) => {
       const pos = this.world(c);
       if (!this.civilians[index]) {
@@ -791,6 +807,7 @@ export class TacticalView {
     for (const v of this.units.values()) release(v.g);
     for (const g of this.ghosts.values()) release(g);
     for (const v of this.civilians.splice(0)) release(v.g);
+    this.pickup.clear();
     this.pickup.visible = false;
     this.reportTime = 0;
     this.report.visible = false;

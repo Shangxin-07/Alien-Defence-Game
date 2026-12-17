@@ -1,8 +1,9 @@
 import type { Outcome } from "../tactical/battle";
 
+export const RECOGNITION_TRUST = 40;
 export const WALK_IN_TRUST = 20;
 export const NEGLECT = 2;
-export const standing = (score: number) => score < 0 ? "Distrusted" : score < WALK_IN_TRUST ? "Unproven" : score < 40 ? "Trusted" : "Proven";
+export const standing = (score: number) => score < 0 ? "Distrusted" : score < WALK_IN_TRUST ? "Unproven" : score < RECOGNITION_TRUST ? "Trusted" : "Proven";
 export const signed = (n: number) => n > 0 ? "+" + n : String(n);
 
 export interface TrustEntry {

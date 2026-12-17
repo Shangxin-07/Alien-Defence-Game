@@ -1,3 +1,4 @@
+import { briefFor } from "../missions";
 import type { Campaign, BaseRecord } from "../campaign/campaign";
 import { AREAS, areaOf } from "../campaign/threat";
 import { describeSupplies } from "../campaign/scavenge";
@@ -115,6 +116,6 @@ export function renderCity(c: Campaign, city: City, actions: CityActions) {
   });
   pin(7, "search", "Scout", "Find new sites", () => actions.scavenge("search"));
   const [call] = c.openCalls;
-  if (call) pin(1, "urgent", AREAS[areaOf(call)] + " · Sighting", "Something " + call.place, () => actions.respond(call.id));
+  if (call) pin(1, "urgent", AREAS[areaOf(call)] + " · " + briefFor(call).name, call.place, () => actions.respond(call.id));
   $("cityStatus").textContent = `${c.places.length} sites · ${c.openCalls.length} open calls · ${c.openServices}/${AREAS.length} services open`;
 }

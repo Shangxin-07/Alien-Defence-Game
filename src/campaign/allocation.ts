@@ -46,6 +46,7 @@ export function dutyOf(site: SiteId): Duty {
   if (site === "search") return "search";
   if (site === "streets") return "recruit";
   if (site === "sighting") return "hunt";
+  if (site === "community") return "construction";
   if (site === "garage") return "garage";
   return "scavenge";
 }

@@ -5,7 +5,7 @@ import { standing } from "./trust";
 export const AREAS = ["Mill End", "Northgate", "Church Hill", "East Market", "Riverside", "Bridge Ward"];
 export const areaOf = (item: { area?: number; id: number }) => item.area ?? (item.id - 1) % AREAS.length;
 export const LEVELS = ["Low", "Guarded", "Elevated", "High", "Severe"];
-export type Source = "Opening night" | "Witness" | "Local contacts" | "Scouts" | "Supply team" | "Patrol" | "Battle";
+export type Source = "Opening night" | "Witness" | "Local contacts" | "Scouts" | "Supply team" | "Patrol" | "Battle" | "Investigation";
 export interface Evidence {
   day: number;
   source: Source;

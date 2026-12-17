@@ -1,3 +1,4 @@
+import { MISSIONS, MissionKind } from "../missions";
 import { Gender, genderFor } from "./gender";
 import { BIOMES, BiomeId, biomeAt } from "../geoscape/biomes";
 import { CITIES, City } from "../geoscape/cities";
@@ -34,6 +35,7 @@ export interface Prologue {
 
 /** A smaller fight later on: the words around it and what it pays. */
 export interface Mission {
+  kind?: MissionKind;
   title: string;
   /** Plain text, one paragraph per entry. */
   intro: string[];
@@ -164,10 +166,11 @@ const pick = <T,>(weights: [T, number][], r: number): T => {
  * Rolls who's out there from the fight's seed, so the choice to fight can show it before it starts.
  * A run meets a lone straggler. A sighting can be a small squad with a leader.
  */
-export function rollForce(seed: number, sighting: boolean): Force {
+export function rollForce(seed: number, sighting: boolean, kind?: MissionKind): Force {
   const rand = mulberry32((seed ^ 0x5eed) >>> 0);
   const race = pick<RaceId>(sighting ? [["strider", 50], ["brute", 25], ["shade", 25]] : [["strider", 60], ["brute", 20], ["shade", 20]], rand());
-  const size = sighting ? pick([[1, 50], [2, 35], [3, 15]], rand()) : 1;
+  const size = kind === "evacuation" ? 6 : kind === "infestation" ? 4 : kind === "raid" ? 3 :
+    kind === "investigation" ? 1 : sighting ? pick([[1, 50], [2, 35], [3, 15]], rand()) : 1;
   return { race, squad: rollSquad(race, size, rand), straggler: !sighting };
 }
 
@@ -305,6 +308,7 @@ export function lightRead(light: Daylight): string {
 
 /** A sighting being answered, for the briefing: who called, where, and how long the team took. */
 export interface SightingBrief {
+  kind?: MissionKind;
   caller: string;
   place: string;
   hours: number;
@@ -362,7 +366,7 @@ export function startAmbush(
       profile: m.attributes && m.skills ? { attributes: m.attributes, skills: m.skills, perks: m.perks } : undefined,
     };
   });
-  const force = rollForce(seed, !!sighting);
+  const force = rollForce(seed, !!sighting, sighting?.kind);
   // What their race has learned about you shapes the squad before it's placed.
   adaptSquad(force.squad, learned);
   const race = RACES[force.race];
@@ -375,7 +379,7 @@ export function startAmbush(
   });
   const many = force.squad.members.length > 1;
   const battle = new Battle(field.map, units, s, field.humanStart[0], light);
-  battle.addRescue(field.humanStart[0]);
+  battle.addRescue(field.humanStart[0], sighting?.kind === "evacuation");
   const names = units.filter((u) => u.side === "human").map((u) => u.name);
   const who = names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
   const mission: Mission = {
@@ -413,6 +417,18 @@ export function startAmbush(
       ? { title: "They're dead", text: "All of them. You strip what you can off their kit and take the bodies home." }
       : { title: "It's dead", text: "It's dead. You strip what you can off its kit and take the body home." };
     mission.outcomes.fled = { title: "You pulled back", text: `You got clear. ${many ? "They're" : "It's"} gone again, and so is the chance.` };
+  }
+  if (sighting?.kind && sighting.kind !== "sighting") {
+    const kind = sighting.kind;
+    const spec = MISSIONS[kind];
+    mission.kind = kind;
+    mission.title = spec.name + " · " + city.name;
+    mission.intro = [sighting.caller + " reported trouble " + sighting.place + ".", spec.objective];
+    if (kind === "evacuation") {
+      mission.intro.push("Three people are close to the bus. Others are scattered towards the centre. Injured civilians move more slowly. Only people aboard count when you leave.");
+      mission.outcomes.fled = { title: "Convoy departed", text: "The bus is clear. The alien force remains in the district." };
+      mission.outcomes.wiped = { title: "No rescuers returned", text: "The bus left without your team. Civilians already aboard made it out." };
+    }
   }
   return { mission, city, biome, style, battle, lights: field.lights, seed, light, clock };
 }

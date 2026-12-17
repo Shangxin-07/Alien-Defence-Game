@@ -1,3 +1,4 @@
+import { briefFor } from "../missions";
 import { AREAS } from "../campaign/threat";
 import { missionTrust, signed } from "../campaign/trust";
 import type { Gender } from "../tactical/gender";
@@ -54,16 +55,20 @@ export function ambushDialog(host: FightHost): { check(): void } {
       run.fightSeed = Math.floor(campaign.rand() * 2 ** 31);
       host.persist();
     }
-    const force = rollForce(run.fightSeed, !!run.call);
+    const force = rollForce(run.fightSeed, !!run.call, run.call?.kind);
     const learned = campaign.learned[force.race];
     adaptSquad(force.squad, learned);
     const many = force.squad.members.length > 1;
     const reads = [...readSquad(force.squad, campaign.knowledge(force.race)), ...adaptReads(learned)];
+    $("ambushTitle").textContent = run.call ? briefFor(run.call).name : "Contact";
     const intro = run.call
       ? `The team answering the call got there, ${escape(run.call.place)}, and ${many ? "they're" : "it's"} still there.`
       : run.patrol ? `The ${escape(runWhere(run))} has spotted an alien.`
       : `The run to ${escape(runWhere(run))} has run into an alien, alone and close.`;
-    const odds = run.call
+    const evac = run.call?.kind === "evacuation";
+    $("ambushFight").textContent = evac ? "Begin rescue" : "Fight";
+    $("ambushFlee").textContent = evac ? "Leave now" : "Run for it";
+    const odds = run.call?.kind && run.call.kind !== "sighting" ? briefFor(run.call).objective : run.call
       ? `Fight and you might bring home ${many ? "bodies or prisoners" : "a body or a prisoner"}, and what's left of the kit. Pull back and someone may get hurt getting away.`
       : run.patrol ? "Clear the street to help residents rebuild. Pulling back risks injuries and leaves the alien loose."
       : "Fight it and you might bring home a body or a prisoner as well as the supplies. Run and you drop everything, and someone may get hurt getting away.";
@@ -95,9 +100,9 @@ export function ambushDialog(host: FightHost): { check(): void } {
     const vented = campaign.vented();
     const team = run.team.map((id) => ({ ...campaign.staff.find((p) => p.id === id)!, vented }));
     host.leaveGlobe();
-    const sighting = run.call ? { caller: run.call.caller, place: run.call.place, hours: (run.arrive! - run.call.at) / HOUR_MS } : undefined;
+    const sighting = run.call ? { kind: run.call.kind, caller: run.call.caller, place: run.call.place, hours: (run.arrive! - run.call.at) / HOUR_MS } : undefined;
     const seed = run.fightSeed ?? Math.floor(campaign.rand() * 2 ** 31);
-    const race = rollForce(seed, !!run.call).race;
+    const race = rollForce(seed, !!run.call, run.call?.kind).race;
     const knowledge = campaign.knowledge(race);
     // The fight is fought in whatever light the globe shows there right now.
     const light = daylightAt(city, campaign.time);

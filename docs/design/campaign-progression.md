@@ -14,7 +14,7 @@ rules and funding milestones are proposals for playtesting.
 
 | Phase | What the player manages | How the organisation gets by | What opens the next phase |
 | --- | --- | --- | --- |
-| Survival | One improvised base in one city | Scavenging, salvage and local production | A government sees verified results and offers continuing support |
+| Survival | One improvised base in one city | Scavenging, salvage and local production | Local trust reaches Proven and the city government offers continuing support |
 | Reclamation | A regional network of bases | Sponsorship and conventional purchasing, supplemented by salvage | The network can track, reach and bring down alien craft and recover their technology |
 | Liberation | A global campaign on several fronts | Faster, more capable hybrid and alien production | Discover the source of the invasion and assemble the means to reach it |
 | Final assault | An expedition that must survive multiple engagements | What the player prepares and can recover en route | End the invasion at its source |
@@ -81,9 +81,13 @@ Reflect this in the interface and story. Early reports come from neighbours and 
 Later the group has designated contacts, documented operations and a name others recognise.
 The organisation grows out of competence and trust. No government creates it.
 
-**First political breakthrough.** The group can already point to real results when officials
-approach it. Keeping the city's clinic open or restoring a vital service might earn supplies. Sustained
-improvement earns regular funding. Recognition acknowledges work already done. It never unlocks
+**First political breakthrough.** Local trust alone triggers Phase Two. At Proven (40 trust),
+officials approach the resistance and release the first grant immediately. The city can still be
+dangerous and every service can still be closed. Restoring all six services cannot trigger
+recognition on its own. Sponsorship gives the player resources to finish securing the city.
+Threat, intelligence, service progress and outstanding calls carry over unchanged.
+The first balance pass pays $1 million every 30 days from recognition. A later dip in trust
+affects local support while recognition and the grant schedule persist. Recognition acknowledges work already done. It never unlocks
 the right to defend home. If the home government has collapsed, witnesses and a restored local
 authority can take that record to a surviving bloc representative. The player needs neither a
 second base nor aircraft to reach this milestone.
@@ -252,6 +256,19 @@ Do not trap the player at zero trust. Keep small, achievable requests available 
 requiring recruits, a sponsor or a combat-ready squad. Delivering supplies to a clinic or helping
 a family find shelter can start rebuilding trust. Restore introductions before funding. Show what
 changed and why in the local report, recruitment screen and diplomatic refusal.
+
+### Community service in quiet areas
+
+A contacted neighbourhood that has completed its quiet period or is operating safely can
+host one-day reconstruction work and accept donations. Residents suspend aid during active
+incidents and warnings. Work is available even before spending scrap on repairs. Repeatable
+projects provide a path from negative trust to recognition without needing another fight.
+Each completed shift earns two trust and the next shift can start three days after dispatch.
+
+Food and medicine donations share citywide cooldowns with their automated equivalents.
+Automatic deliveries use accumulated production surplus with adjustable reserves. Protect
+families, medical promises, kit refills and wounded personnel. Record each delivery in Local
+trust. Neither reconstruction nor donations reduce alien activity or grant clearance.
 
 ### One incident, two histories
 
@@ -502,9 +519,16 @@ not hard locks on entire research families. An early capture should still matter
    the player. A second consecutive dangerous day suspends the service. Three quiet days
    restore it without another payment. Partial work survives closure and reload. The player
    sees residents' progress and uncertain reports. The thresholds stay internal.
-   The next step is mission variety, starting with overwhelming-force evacuations.
-2. **Complete the city before testing the transition.** Follow the [Phase One implementation order](#phase-one-implementation-order). Build one end-to-end example from a city rescue to recognition,
-   funded purchasing, a nearby domestic request and a second base. Check that one sponsor can
+   Mission variety now includes Last bus out, investigations, infestations and command raids.
+   The first pass uses the existing city maps. The convoy is represented by turquoise pickup
+   tiles. Twelve civilians start in three groups with six aliens approaching. The team can
+   depart early or stay through turn eight. Aboard civilians count even after a wipe. The
+   convoy never grants clearance. Investigations trace a route into a second neighbourhood.
+   Infestations raise the stakes of winning or leaving. Recovering a command relay weakens
+   local opposition without granting full clearance.
+2. **Expand from the funded city.** Recognition opens Geoscape surveys, fixed-price supply
+   purchases and hiring by role. Next, connect the home base to a nearby domestic request
+   and a second base. Check that one sponsor can
    sustain one ordinary base without making expansion free.
 3. **Add the political map and one foreign agreement.** The current [map generator](../../scripts/build-geo.mjs)
    merges country geometry into blocs. Preserve country identifiers and outlines before merging.

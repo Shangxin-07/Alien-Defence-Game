@@ -31,7 +31,16 @@
 #cityPins :is(.home,.urgent,.search) small { color: inherit; }
 #globeScreen .cityPin:hover, #globeScreen .cityPin:focus-visible { background: #193948; border-color: white; color: white; }
 #cityMap footer { position: absolute; bottom: 16px; left: 4%; right: 3%; display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12px; }
-#globeScreen .lockedGeo, .base button.lockedGeo {
+#recognition .card { max-width: 520px; border-color: var(--coast); }
+#recognition small, #sponsorGoal { color: var(--coast); letter-spacing: .05em; }
+#grantTerms, #sponsorProgress, #paidHiring { border-left: 3px solid var(--coast); background: #102638; padding: 12px; }
+#grantTerms { color: var(--amber); }
+#trustProgress { display: block; width: 100%; height: 9px; accent-color: var(--coast); margin-top: 8px; }
+#paidHiring { display: grid; gap: 8px; }
+#hireRole { font: inherit; color: var(--ink); background: #071420; padding: 6px; }
+#paidHiring .sendrow, #recognition .actions { flex-wrap: wrap; }
+#globeScreen .lockedGeo[aria-disabled=false], .base button.lockedGeo[aria-disabled=false] { color: var(--coast); border-color: currentColor; cursor: pointer; }
+#globeScreen .lockedGeo[aria-disabled=true], .base button.lockedGeo[aria-disabled=true] {
   color: #87909b; border: 1px solid #46515b; background: #111822; font: 11px var(--mono);
   text-transform: uppercase; padding: 6px; cursor: help;
 }
@@ -64,6 +73,27 @@
   .cityPin::after { display: none; }
 }
 
+#aidAreas, #donationCards { display: grid; gap: 7px; grid-template-columns: repeat(3,minmax(0,1fr)); }
+#globeScreen #aidAreas button { display: grid; gap: 4px; padding: 8px; text-align: left; border-left: 3px solid var(--line); }
+#aidAreas small { color: var(--dim); font: 11px var(--mono); }
+#globeScreen #aidAreas .ready { border-left-color: var(--coast); }
+#aidAreas .ready small { color: var(--coast); }
+#globeScreen #aidAreas [aria-pressed=true] { background: #18374b; border-color: #74dcfc; }
+#donationCards { grid-template-columns: repeat(2,minmax(0,1fr)); }
+#localProject, #donationCards section { display: grid; gap: 9px; padding: 12px; background: #102638; border: 1px solid var(--line); }
+#donationCards section { grid-template-rows: auto auto auto auto 1fr; }
+#donationCards b { color: var(--coast); }
+#donationCards label { display: flex; align-items: center; gap: 6px; }
+#donationCards small { color: #adc5d4; font: 12px/1.4 var(--mono); }
+#communityModal :is(input[type=number], select) { padding: 5px; background: #071420; color: var(--ink); border: 1px solid #466073; font: inherit; max-width: 100%; }
+#communityModal input[type=number] { width: 56px; }
+#communityModal input { accent-color: var(--coast); }
+#communityModal button:disabled { opacity: .55; cursor: default; }
+#localProject .sendrow { flex-wrap: wrap; }
+@media (max-width: 540px) {
+  #aidAreas { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  #donationCards { grid-template-columns: 1fr; }
+}
 #trustScale { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
 #trustScale span { padding: 8px 2px; color: var(--dim); text-align: center; border-top: 3px solid var(--line); font-size: clamp(9px, 2vw, 12px); }
 #trustScale .current { color: var(--amber); border-color: currentColor; background: #e8a93b12; }

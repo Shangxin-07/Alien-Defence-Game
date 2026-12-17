@@ -1,3 +1,4 @@
+import { briefFor, fixedSite } from "../../missions";
 import { AREAS, areaOf } from "../../campaign/threat";
 import { dutyClash } from "../../campaign/allocation";
 import { MAX_TEAM } from "../../campaign/scavenge";
@@ -47,8 +48,8 @@ export function sightingsPanel(ui: Ui): PanelSpec {
     for (const c of calls) {
       const ago = (now - c.at) / HOUR_MS;
       const b = choiceButton(
-        `${AREAS[areaOf(c)]} · Something ${c.place}`,
-        `Threat estimate ${campaign.assessment(areaOf(c)).label} · ${c.caller} called it in ${hoursText(ago)} ago. ${c.km} km away. Gone for sure in ${hoursText(Math.max(0, TRAIL_HOURS - ago))}. ${stakes(c)}.`,
+        `${AREAS[areaOf(c)]} · ${briefFor(c).name} ${c.place}`,
+        `${briefFor(c).objective} Area estimate ${campaign.assessment(areaOf(c)).label} · ${c.caller} called it in ${hoursText(ago)} ago. ${c.km} km away. Response window closes in ${hoursText(Math.max(0, TRAIL_HOURS - ago))}. ${stakes(c)}.`,
         c.id === callPick,
       );
       b.addEventListener("click", () => {
@@ -72,14 +73,14 @@ export function sightingsPanel(ui: Ui): PanelSpec {
     fillTeam($("callTeamList"), campaign, { team: callTeam, duty: "hunt", max: travelBy === "car" ? CAR_SEATS : MAX_TEAM, showKit: true, changed: draw });
     const reason = call ? campaign.checkResponse(call.id, [...callTeam], travelBy) : "No call to answer";
     const h = call ? travelHours(call.km, travelBy) : 0;
-    sendState("sendCall", "callOdds", "Go", reason, call ? `There in ${hoursText(h)}: about ${Math.round(freshness(call, now + h * HOUR_MS) * 100)}% chance it's still there` : "", campaign.dutyWarnings("sighting", [...callTeam]));
+    sendState("sendCall", "callOdds", "Go", reason, call && fixedSite(call) ? `Arrive in ${hoursText(h)} · ${briefFor(call).name}` : call ? `There in ${hoursText(h)}: about ${Math.round(freshness(call, now + h * HOUR_MS) * 100)}% chance it's still there` : "", campaign.dutyWarnings("sighting", [...callTeam]));
 
     const out = $("responseList");
     out.replaceChildren();
     for (const r of campaign.runs.filter((x) => x.call)) {
       const li = document.createElement("li");
       li.innerHTML = `<div><b></b><div class="meta"></div></div>`;
-      li.querySelector("b")!.textContent = `Answering: something ${r.call!.place}`;
+      li.querySelector("b")!.textContent = `${briefFor(r.call!).name} ${r.call!.place}`;
       const state = r.ambush ? "in a fight" : r.arrived ? `trail was cold, home in ${hoursText((r.back! - now) / HOUR_MS)}` : `there in ${hoursText((r.arrive! - now) / HOUR_MS)}`;
       li.querySelector(".meta")!.textContent = `${teamNames(campaign, r.team)} · ${r.by === "car" ? "by car" : "on foot"} · ${state}`;
       out.appendChild(li);

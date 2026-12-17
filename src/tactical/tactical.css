@@ -431,6 +431,7 @@
 }
 
 .combat #evacSite { color: #ffcd75; text-align: left; padding: 6px 8px; font-size: 11px; border-color: #b98e5159; background: #f4ae4410; }
+.combat #evacSite.bad { color: var(--alert); border-color: currentColor; }
 .combat #evacSite.complete { color: var(--coast); border-color: currentColor; }
 @media (max-width: 720px), (max-height: 500px) {
   .combat #evacSite { font-size: 9px; padding: 4px; }

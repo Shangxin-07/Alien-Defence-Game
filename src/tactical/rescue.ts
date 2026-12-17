@@ -1,3 +1,4 @@
+import { CROWD, DEPARTURE } from "../missions";
 import { dist, lvl, Point, samePoint, TacMap } from "./map";
 
 export interface Civilian extends Point {
@@ -6,12 +7,13 @@ export interface Civilian extends Point {
   status: "dead" | "sheltering" | "fleeing" | "guided" | "safe";
 }
 export interface Rescue {
+  departure?: number;
   pickup: Point;
   people: Civilian[];
 }
 
 /** Keep the first survivor near the squad and the others further along the street. */
-export function rescueSite(map: TacMap, start: Point, occupied: Point[]): Rescue {
+export function rescueSite(map: TacMap, start: Point, occupied: Point[], convoy = false): Rescue {
   const people: Civilian[] = [];
   const options: Point[] = [];
   for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) {
@@ -20,23 +22,26 @@ export function rescueSite(map: TacMap, start: Point, occupied: Point[]): Rescue
     if (occupied.every(u => dist(u,p) >= 2)) options.push(p);
   }
   const middle = { x: map.w / 2, y: map.h / 2 };
-  for (const fraction of [0, .52, 1]) {
+  const reach = convoy ? map.reach(start, Infinity, new Set()).cost : null;
+  const groups = convoy ? Array.from({ length: CROWD }, (_, i) => i < 3 ? 0 : i < 7 ? .55 : 1.18) : [0, .52, 1];
+  for (const fraction of groups) {
     const target = { x: start.x + fraction * (middle.x - start.x), y: start.y + fraction * (middle.y - start.y) };
     const score = (p: Point) => dist(p,target) + (fraction === 0 && (!map.clearLine(start,p) || map.groundAt(p.x,p.y) !== "floor") ? 8 : 0);
     let best: Point | undefined;
     let min = Infinity;
     for (const p of options) {
-      if (people.some(c => dist(c,p) < 3)) continue;
+      if (reach && !Number.isFinite(reach[map.idx(p.x,p.y,0)])) continue;
+      if (people.some(c => dist(c,p) < (convoy ? 1.5 : 3))) continue;
       const value = score(p);
       if (value < min) { best = p; min = value; }
     }
-    if (best) people.push({ ...best, injured: fraction === 0, status: "sheltering" });
+    if (best) people.push({ ...best, injured: convoy ? people.length % 4 === 0 : fraction === 0, status: "sheltering" });
   }
-  return { pickup: { x: start.x, y: start.y, z: lvl(start) }, people };
+  return { departure: convoy ? DEPARTURE : undefined, pickup: { x: start.x, y: start.y, z: lvl(start) }, people };
 }
 
 export function copyRescue(site: Rescue): Rescue {
-  return { pickup: { ...site.pickup }, people: site.people.map(c => ({ ...c })) };
+  return { ...site, pickup: { ...site.pickup }, people: site.people.map(c => ({ ...c })) };
 }
 
 export function withinHelp(map: TacMap, from: Point, to: Point) {

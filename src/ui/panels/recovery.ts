@@ -5,9 +5,10 @@ import { $, sendState, summaryButton } from "../dom";
 import type { PanelSpec, Ui } from "../panel";
 import { fillTeam } from "../people";
 
-export function recoveryPanel(ui: Ui): PanelSpec {
+export function recoveryPanel(ui: Ui, help: (area: number) => void): PanelSpec {
   let area = 0;
   const team = new Set<number>();
+  $("areaService").onclick = () => help(area);
   const repair = $("repairService") as HTMLButtonElement;
   repair.onclick = () => {
     ui.campaign.restoreService(area);
@@ -40,6 +41,7 @@ export function recoveryPanel(ui: Ui): PanelSpec {
       b.onclick = () => { area = i; draw(); };
       return b;
     }));
+    $("areaService").textContent = "Community service · " + (c.communityReady(area) ? "Ready" : "View requirements");
     $("serviceName").textContent = s.name + " · +" + s.quantity + " " + s.supply + " every " + DELIVERY_DAYS + " working days";
     $("serviceStory").textContent = s.story;
     $("serviceProgress").textContent = r.warning ? "At risk · Another dangerous day will suspend deliveries. Patrol now."

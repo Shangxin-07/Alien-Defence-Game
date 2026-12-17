@@ -15,7 +15,7 @@
 
       <section id="cityMap" aria-label="City operations" hidden>
         <canvas id="streets" width="1600" height="1100" aria-hidden="true"></canvas>
-        <header><small>Local resistance &nbsp; / &nbsp; 01</small><h1 id="cityName"></h1></header>
+        <header><small id="phaseLabel">Local resistance &nbsp; / &nbsp; 01</small><h1 id="cityName"></h1></header>
         <div id="cityPins"></div>
         <footer><span id="cityStatus"></span><button type="button" class="lockedGeo" aria-disabled="true">Geoscape</button></footer>
       </section>
@@ -27,10 +27,12 @@
           <p>Pick a city on the globe or from the list.</p>
           <label>Survival <select id="survival"></select></label>
           <p id="survivalHint"></p>
-          <p>No monthly grant. Scavenge for supplies and rescue civilians to find recruits.</p>
+          <p>Start without funding. Rescue civilians to find volunteers and earn local government support.</p>
           <button type="button" class="go" id="beginCity" disabled>Start prologue</button>
         </div>
         <div class="row"><span>Funds</span><span id="globeFunds">—</span></div>
+        <button type="button" id="backToCity" class="go" hidden>City command</button>
+        <div id="grantStatus" class="spoils" hidden></div>
         <button id="openTrust" class="staffbtn" type="button" hidden>
           <span class="name">Local trust</span><span id="localTrust" class="meta"></span>
         </button>
@@ -115,6 +117,7 @@
             <p id="serviceStory"></p>
             <div class="sendrow"><span id="serviceProgress"></span><button id="repairService" class="go" type="button"></button></div>
           </section>
+          <button id="areaService" type="button">Community service</button>
           <h2 id="patrolTitle"></h2>
           <p class="dim note">A quiet patrol lowers activity a little. If you encounter an alien, kill or capture it to help the neighbourhood. Answer distress calls separately.</p>
           <ul id="patrolTeam" class="people"></ul>
@@ -129,12 +132,42 @@
           <p class="note">Ranges are estimates. Reports go stale after four days and lose their rating after ten. Higher activity means more sightings and a greater share of incidents involving aliens.</p>
         </div>
       </div>
+      <div class="modal" id="recognition" hidden>
+        <div class="card" role="dialog" aria-modal="true" aria-labelledby="contactTitle">
+          <small>LOCAL GOVERNMENT &nbsp; / &nbsp; PHASE 02</small>
+          <h1 id="contactTitle">Official recognition</h1>
+          <p id="contactCity"></p>
+          <p>“When our neighbours called, your people showed up. We want to back your team. You decide where the money does the most good.”</p>
+          <div id="grantTerms"></div>
+          <p>Buy supplies at fixed prices in Scavenging or hire specialists in Recruitment. The Geoscape is open for surveys. Your base and city operations stay in place.</p>
+          <div class="actions"><button id="reviewSupplies" type="button">Review supplies</button><button type="button" id="continueCity" class="go">Return to city</button></div>
+        </div>
+      </div>
+      <div class="modal" id="communityModal" hidden>
+        <div class="card staffcard" role="dialog" aria-modal="true" aria-labelledby="communityTitle">
+          <div class="cardhead"><h1 id="communityTitle">Community service</h1><button id="closeCommunity" type="button">Close</button></div>
+          <p id="communityStanding"></p>
+          <div id="aidAreas"></div>
+          <p class="dim note">Make contact and keep an area quiet for three days. Active incidents and service warnings pause local aid.</p>
+          <section id="localProject">
+            <h2 id="projectTitle"></h2>
+            <div class="sendrow"><select id="aidWorker" aria-label="Community worker"></select><button id="sendWorker" type="button" class="go">Send worker</button></div>
+            <span id="workerStatus"></span>
+          </section>
+          <h2>Supply donations</h2>
+          <div id="donationCards"></div>
+          <p class="dim note" id="autoNoteCommunity"></p>
+          <button id="aidReports" type="button">View trust history</button>
+        </div>
+      </div>
       <div class="modal" id="trustModal" hidden>
         <div class="card staffcard" role="dialog" aria-modal="true" aria-labelledby="trustTitle">
           <div class="cardhead"><h1 id="trustTitle">Local trust</h1><button id="closeTrust" type="button">Close</button></div>
           <h2 id="trustStanding"></h2>
           <div id="trustScale"></div>
           <p id="trustEffect"></p>
+          <div id="sponsorProgress"><b id="sponsorGoal"></b><progress id="trustProgress" aria-label="Trust towards government recognition"></progress></div>
+          <button type="button" id="openCommunity" class="staffbtn"><span class="name">Community service</span><span class="meta" id="communitySummary"></span></button>
           <button id="helpNeighbours" type="button" hidden>Relay shelter requests (+1 trust)</button>
           <p class="dim note">Answering a call, clearing the threat and each rescue earn one point apiece. Each civilian killed by aliens costs one point. Ignoring a reachable call costs two.</p>
           <h2>Recent reports</h2>
@@ -148,7 +181,7 @@
             <button id="closeScavenge" type="button">Close</button>
           </div>
           <div id="supplyRows"></div>
-          <h2>Black market</h2>
+          <h2 id="marketTitle">Black market</h2>
           <div id="marketRows"></div>
           <h2>Out now</h2>
           <ul id="runList" class="people"></ul>
@@ -170,6 +203,11 @@
             <h1 id="recruitTitle">Recruitment</h1>
             <button id="closeRecruit" type="button">Close</button>
           </div>
+          <section id="paidHiring" hidden>
+            <h2>Government recruitment</h2>
+            <div class="sendrow"><select id="hireRole" aria-label="Role to hire"></select><button id="hirePerson" class="go" type="button"></button></div>
+            <p id="hireTerms" class="dim"></p>
+          </section>
           <h2>Want to join</h2>
           <ul id="candidateList" class="people"></ul>
           <h2>Promises</h2>
@@ -196,7 +234,7 @@
           <h2>Vehicles</h2>
           <ul id="vehicleList" class="people"></ul>
           <div class="sendrow"><span id="repairOdds" class="dim"></span><button id="startRepair" type="button">Fix up a car</button></div>
-          <p class="dim note">With no radar, aliens are found because someone saw one and got word to you. An alien moves on within 8 hours of being seen, so every hour on the road lowers the chance it's still there. Walking covers 5 km an hour; a car covers 40 but burns a unit of fuel every 8 km, there and back. Fixing up an abandoned car takes scrap for parts and your handiest people for days. Win and you bring home the body or the alien, scrap off its kit, and a little goodwill.</p>
+          <p class="dim note">With no radar, aliens are found because someone saw one and got word to you. Calls expire after 8 hours. Evacuations and infestations stay in place until then. Other trails can go cold sooner. Walking covers 5 km an hour; a car covers 40 but burns a unit of fuel every 8 km, there and back. Fixing up an abandoned car takes scrap for parts and your handiest people for days. Win and you bring home the body or the alien, scrap off its kit, and a little goodwill.</p>
         </div>
       </div>
 
