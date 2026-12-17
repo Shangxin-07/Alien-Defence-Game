@@ -93,6 +93,38 @@ require an available bed at the recruit's own base. Both bases share money and s
 team reaches the depot in 30 minutes and earns $75,000 for each successful response.
 The town is fictional and uses the starting city's political bloc. Other sites remain closed.
 
+## Political map and liberation
+
+After recognition, select **Political map** from City command or the Geoscape. Click a
+country on the globe or choose it from the list. **Nearest unknown** finds a new target
+near headquarters. Toggle bloc borders to see the larger alliances.
+
+**Scout remotely** uses local contacts and reports at the next campaign day boundary.
+Advance the clock to receive the report. One survey and one national operation can be
+active at once. Earlier saves start with a grey map. Hatching means intelligence is at
+least ten days old. Refresh the assessment before deploying.
+
+| Colour | Last verified state | Next objective |
+| --- | --- | --- |
+| Grey | Unknown | Gather evidence |
+| Red | Occupied | Evacuate civilians to restore a foothold |
+| Orange | Contested | Disrupt the command squad |
+| Yellow | Resisting | Eliminate the stronghold |
+| Green | Secured | Clear the last lead and survey again |
+| Blue | Liberated | Local authorities take over |
+
+Domestic operations need no invitation. For foreign deployments, earn the regional town's
+agreement and keep home trust at 20 or above. Request an invitation, then dispatch within
+three days. A successful mission earns permission for repeat operations. Your partners
+provide transport from either base. Home calls continue while your team travels.
+Civilian losses reduce national trust. If it falls below zero, send five food through
+local partners once per day to recover up to two points.
+
+Verify liberation with a fresh survey after the last mission. Your home country also needs
+the regional base and at least one operating city service. Each foreign country you help
+liberate adds $50,000 to the 30-day grant. Already peaceful countries count towards global
+clearance and provide no funding. Permanent foreign base agreements remain planned.
+
 ## Status
 
 The geoscape, base building and the first tactical battle run as one game on one page, with one

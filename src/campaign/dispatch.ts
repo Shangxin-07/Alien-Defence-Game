@@ -5,14 +5,14 @@ import type { Campaign } from "./campaign";
 import { Call, HOUR_MS, Travel, travelHours, tripFuel } from "./sightings";
 
 /** Commit a checked response before deciding which other calls are now unreachable. */
-export function dispatch(c: Campaign, call: Call, team: number[], by?: Travel) {
-  const run = c.startRun("sighting", team, 1, undefined, call.regional ? call.base : undefined);
+export function dispatch(c: Campaign, call: Call, team: number[], by?: Travel, hours?: number) {
+  const run = c.startRun("sighting", team, 1, undefined, call.regional || call.country ? call.base : undefined);
   run.call = call;
-  if (!call.regional && c.homeCity) run.area = areaOf(call);
+  if (!call.country && !call.regional && c.homeCity) run.area = areaOf(call);
   for (const id of run.team) c.rec(c.staff.find(p => p.id === id)!).calls++;
   run.where = call.regional ? c.town!.name + " relief convoy" : call.place;
   run.by = by;
-  run.arrive = c.time + (by ? travelHours(call.km, by) : c.regionalETA(call.base)) * HOUR_MS;
+  run.arrive = c.time + (hours ?? (by ? travelHours(call.km, by) : c.regionalETA(call.base))) * HOUR_MS;
   if (by === "car") {
     const car = c.freeCar!;
     car.away = run.id;

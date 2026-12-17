@@ -169,3 +169,28 @@
   #serviceGrid { grid-template-columns: repeat(2,minmax(0,1fr)); }
   #globeScreen #serviceGrid button { grid-template-columns: 1fr; padding: 6px; }
 }
+
+/* Country intelligence stays beside the globe while the clock runs. */
+#globeScreen.political :is(.tl, .bl, .key, #baseMarks),
+#globeScreen.political:not(.withBlocs) .bloc { display: none; }
+#globeScreen #openPolitics { border-color: var(--coast); color: var(--coast); }
+#politics { box-sizing: border-box; top: 12px; left: 14px; width: min(320px, 34vw); max-height: calc(100% - 24px);
+  overflow-y: auto; touch-action: pan-y; gap: 10px; line-height: 1.35; }
+#politics > * { min-width: 0; }
+#politics .row { align-items: center; gap: 6px; }
+#politics select { background: var(--void); color: var(--ink); border: 1px solid var(--line);
+  width: 100%; padding: 7px; font: inherit; }
+#politics #countryList { color: var(--coast); font-size: 15px; }
+#countryLegend { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; font-size: 11px; }
+#countryInfo { display: grid; gap: 5px; border-left: 3px solid; padding: 10px; background: #122a3b99; }
+#countryState { font-size: 16px; }
+#countryReport, #nationalOdds, #worldProgress, #politics label { color: var(--dim); }
+#surveyStatus, #diplomacy { color: var(--amber); }
+#nationalTeam { max-height: 172px; overflow: auto; margin: 4px 0; padding: 0; }
+#nationalTeam input { flex-shrink: 0; }
+#nationalTeamBox { display: grid; gap: 6px; }
+#politics button:disabled { opacity: .55; }
+@media (max-width: 800px) {
+  #politics { top: auto; bottom: 6px; left: 6px; right: 6px; width: auto; max-height: 42vh; }
+  .political .br { top: 138px; bottom: auto; }
+}

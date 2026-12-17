@@ -531,11 +531,14 @@ not hard locks on entire research families. An early capture should still matter
    Rescuing civilians earns an agreement for a second base. Local teams respond faster
    and earn a successful response grant. Stores remain shared. Check that one sponsor can
    sustain one ordinary base without making expansion free.
-3. **Add the political map and one foreign agreement.** The current [map generator](../../scripts/build-geo.mjs)
-   merges country geometry into blocs. Preserve country identifiers and outlines before merging.
-   Link each to its bloc. Save assessments, access, agreements and credited outcomes separately.
-   Preserve existing bases in old saves without granting worldwide knowledge or permission.
-   Start legacy reputations at Unproven where history is missing. Never infer neglect from deaths.
+3. **Political map and foreign agreements.** The [map generator](../../scripts/build-geo.mjs)
+   now retains national identifiers and polygons alongside the 16 blocs. The first playable
+   implementation covers remote surveys, dated intelligence, limited invitations, joint
+   operations, local trust, verified liberation and recurring sponsorship. Existing saves
+   keep their bases and start with no national assessments. See the [play guide](../../README.md#political-map-and-liberation).
+   The current campaign uses a single objective at each stage, partner transport and a
+   domestic handover requirement. Permanent foreign sites, technology-dependent coverage,
+   multiple simultaneous fronts and local service networks abroad remain future work.
 4. **Expand the network.** Connect radar coverage to discoveries, add landed craft before
    interception, then build regional supply automation and base defence.
 5. **Complete the campaign.** Test regional recovery and reversals, full global clearance and

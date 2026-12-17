@@ -89,6 +89,26 @@ for (const g of geoms) {
   assigned.set(g, bloc);
 }
 
+// Retain national outlines before rounding the post-war bloc borders.
+// Shared arcs use the same simplification in both directions. Preserve tiny islands.
+const nationalArcs = arcs.map(a => simplify(a, .035));
+const parts = [...assigned].map(([g, bloc]) => {
+  const id = g.id || g.properties.name.toLowerCase().replace(/[^a-z]/g, "");
+  const geometry = g.type === "Polygon" ? [g.arcs] : g.arcs;
+  const polys = geometry.map(poly => poly.map(r => {
+    const flat = quantize(stitch(r, nationalArcs), 1000);
+    return flat.length >= 8 ? flat : quantize(stitch(r, arcs), 1000);
+  }));
+  return { id, bloc, name: g.properties.name, polys };
+});
+const countries = [];
+for (const part of parts) {
+  const parent = countries.find(c => c.id === part.id);
+  if (parent) parent.polys.push(...part.polys);
+  else countries.push(part);
+}
+out("countries.json", countries);
+
 // Which blocs touch each arc? Arcs touching two different blocs are the new borders.
 const arcBlocs = arcs.map(() => new Set());
 for (const [g, bloc] of assigned) for (const i of arcIndices(g)) arcBlocs[i < 0 ? ~i : i].add(bloc);
@@ -133,10 +153,10 @@ function arcIndices(g) {
   return g.type === "Polygon" ? g.arcs.flat() : g.type === "MultiPolygon" ? g.arcs.flat(2) : [];
 }
 
-function stitch(ringArcs) {
+function stitch(ringArcs, lines = processed) {
   const pts = [];
   for (const i of ringArcs) {
-    const a = i < 0 ? [...processed[~i]].reverse() : processed[i];
+    const a = i < 0 ? [...lines[~i]].reverse() : lines[i];
     pts.push(...(pts.length ? a.slice(1) : a));
   }
   return pts;

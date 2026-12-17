@@ -33,6 +33,7 @@
         <div class="row"><span>Funds</span><span id="globeFunds">—</span></div>
         <button type="button" id="backToCity" class="go" hidden>City command</button>
         <div id="grantStatus" class="spoils" hidden></div>
+        <button type="button" id="openPolitics" hidden>Political map</button>
         <button id="openRegion" class="staffbtn" type="button" hidden>
           <span class="name">Regional operations</span><span class="meta" id="regionSummary"></span>
         </button>
@@ -81,6 +82,30 @@
           <button id="openSaves" class="quiet" type="button">Saves</button>
           <button id="replayPrologue" class="quiet" type="button">Replay prologue</button>
           <button id="newCampaign" class="quiet" type="button">New campaign</button>
+        </div>
+      </section>
+
+      <section class="hud" id="politics" aria-label="Political map" hidden>
+        <div class="row"><h1>Political map</h1><button id="exitPolitics">Back</button></div>
+        <div id="worldProgress"></div>
+        <div id="countryLegend"></div>
+        <label><input type="checkbox" id="blocOverlay"> Bloc borders &amp; labels</label>
+        <select id="countryList" aria-label="Country or territory"></select>
+        <div class="row"><button id="homeNation">Home</button><button id="nextNation">Nearest unknown</button></div>
+        <article id="countryInfo">
+          <h2 id="countryBloc"></h2><strong id="countryState"></strong>
+          <div id="countryReport"></div>
+          <div id="surveyStatus"></div><button id="scanNation"></button>
+        </article>
+        <div id="diplomacy"></div>
+        <button id="nationalAid">Send relief</button>
+        <div id="nationalGoal"></div>
+        <button class="go" id="inviteNation">Request invitation</button>
+        <div id="nationalTeamBox" hidden>
+          <select id="nationalBase" aria-label="Dispatch base"></select>
+          <ul id="nationalTeam" class="people"></ul>
+          <div id="nationalOdds"></div>
+          <button class="go" id="sendNation">Dispatch</button>
         </div>
       </section>
 

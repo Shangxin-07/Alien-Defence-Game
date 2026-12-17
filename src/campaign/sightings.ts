@@ -13,6 +13,7 @@ export const HOUR_MS = 3_600_000;
 
 export interface Call {
   regional?: boolean;
+  country?: string;
   kind?: MissionKind;
   area?: number;
   id: number;

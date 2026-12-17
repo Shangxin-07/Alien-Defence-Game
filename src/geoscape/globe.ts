@@ -36,6 +36,8 @@ const globeVertex = /* glsl */ `
 const globeFragment = /* glsl */ `
   uniform sampler2D map;
   uniform sampler2D overlay;
+  uniform sampler2D politics;
+  uniform bool political;
   uniform vec3 sun;
   uniform vec3 borderColor;
   uniform float borderOpacity;
@@ -54,6 +56,10 @@ const globeFragment = /* glsl */ `
     vec3 col = mix(night, lit, day);
     // Thin amber band along the terminator.
     col += vec3(0.95, 0.55, 0.15) * 0.12 * (1.0 - smoothstep(0.0, 0.035, abs(d - 0.02)));
+    if (political) {
+      vec4 country = texture2D(politics, vUv);
+      col = mix(col, country.rgb * mix(0.83, 1.0, day), country.a * 0.94);
+    }
     // Bloc borders stay readable on the night side.
     col = mix(col, borderColor * mix(0.55, 1.0, day), over.g * borderOpacity);
     // Rim light toward the limb.
@@ -96,6 +102,8 @@ export class Globe {
     this.uniforms = {
       map: { value: map },
       overlay: { value: overlay },
+      politics: { value: overlay },
+      political: { value: false },
       sun: { value: this.sunDirection },
       borderColor: { value: borderColor },
       borderOpacity: { value: 0 },
@@ -185,6 +193,11 @@ export class Globe {
 
   hideMarker(): void {
     this.marker.visible = false;
+  }
+
+  setPolitical(texture?: Texture) {
+    this.uniforms.political.value = !!texture;
+    if (texture) this.uniforms.politics.value = texture;
   }
 
   /** Bloc borders fade in as the camera zooms in. */

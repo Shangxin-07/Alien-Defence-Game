@@ -38,7 +38,7 @@ export function advanceTravel(state: TravelState, until: number, returnHome: (ru
     }
     next.arrived = true;
     const call = next.call!;
-    if (call.regional || state.rand() < freshness(call, at)) {
+    if (call.country || call.regional || state.rand() < freshness(call, at)) {
       next.ambush = true;
       state.news.push(briefFor(call).name + " · Team arrived " + call.place);
       break;

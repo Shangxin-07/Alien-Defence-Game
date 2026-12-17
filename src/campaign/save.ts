@@ -1,3 +1,4 @@
+import { Politics, newPolitics } from "./politics";
 import { Region, newRegion } from "./region";
 import { Community, newCommunity, validateCommunity } from "./community";
 import { MISSIONS } from "../missions";
@@ -52,6 +53,7 @@ export interface SavedCampaign {
   recovery?: Recovery[];
   community?: Community;
   region?: Region;
+  politics?: Politics;
   survival?: Survival;
   localAid?: string;
   trust?: number;
@@ -84,6 +86,7 @@ export function toSave(c: Campaign): SavedCampaign {
     threat: c.threat,
     recovery: c.recovery,
     community: c.community,
+    politics: c.politics,
     region: { ...c.region, town: c.town },
     survival: c.survival,
     localAid: c.localAid,
@@ -153,6 +156,7 @@ export function restore(c: Campaign, data: SavedCampaign): void {
     (!r.contacted && (r.calm || r.repaired)) || (r.open && (!r.repaired || r.calm !== CALM_DAYS)) ||
     (r.warning && !r.open))) throw new Error("Invalid city recovery");
   c.threat = data.threat ?? createThreat(c.random.state);
+  c.politics = data.politics ?? newPolitics();
   c.region = { ...newRegion(c.threat.seed), ...data.region };
   const region = c.region;
   const town = region.town;
@@ -193,6 +197,7 @@ export function restore(c: Campaign, data: SavedCampaign): void {
       if (call.kind !== undefined && !Object.prototype.hasOwnProperty.call(MISSIONS, call.kind)) throw new Error("Invalid mission");
     }
     for (const r of c.runs) {
+      if (r.call?.country) continue;
       if (r.call?.regional) {
         if (!c.sponsored || r.call.kind !== region.kind || r.call.id !== -region.attempts || !region.attempts || r.area !== undefined || r.site !== "sighting" || !Number.isFinite(r.arrive) ||
             !data.bases.some(b => b.id === r.call!.base) || (r.arrived && !r.ambush)) throw new Error("Invalid relief convoy");

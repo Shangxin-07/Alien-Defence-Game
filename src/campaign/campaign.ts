@@ -1,3 +1,5 @@
+import { newPolitics, nationalResult } from "./politics";
+import { byCountry } from "../geoscape/countries";
 import { dailySimulation, DAY_MS, GRANT, GRANT_DAYS } from "./dailySimulation";
 import { harvest, buyCost, haggler, sellScrap } from "./economy";
 import { transfer, keepPromises, hire } from "./personnel";
@@ -144,6 +146,7 @@ export class Campaign {
   threat: ThreatState = createThreat(0);
   recovery = newRecovery();
   region = newRegion(0);
+  politics = newPolitics();
 
   get town() {
     if (!this.sponsored || !this.homeCity || !this.bases.length) return undefined;
@@ -904,7 +907,8 @@ export class Campaign {
       observeArea(this.threat, run.area, "Battle", this.day, this.trust);
     }
     regionalResult(this, run, result);
-    this.localSupport(result, run.call ? run.call.caller + " " + run.call.place : runWhere(run), !!run.call, !!run.call?.regional);
+    nationalResult(this, run, result);
+    if (!run.call?.country) this.localSupport(result, run.call ? run.call.caller + " " + run.call.place : runWhere(run), !!run.call, !!run.call?.regional);
     this.endRun(run, spoils.share);
     this.backfill();
   }
@@ -948,8 +952,9 @@ export class Campaign {
     const run = this.ambush;
     if (!run) throw new Error("No fight to run from");
     regionalResult(this, run);
+    nationalResult(this, run);
     if (run.call?.kind === "evacuation") {
-      if (!run.call.regional) this.recordTrust(run.call.caller + " " + run.call.place, "Left before boarding", 0);
+      if (!run.call.country && !run.call.regional) this.recordTrust(run.call.caller + " " + run.call.place, "Left before boarding", 0);
       this.endRun(run, 0);
       return;
     }
@@ -959,7 +964,7 @@ export class Campaign {
       if (this.rand() < 0.4) p.health = Math.max(1, p.health - Math.ceil(p.stats.health * (0.2 + this.rand() * 0.2)));
     }
     if (this.homeCity && run.area !== undefined) incident(this.threat, run.area, resolveMission(run.call?.kind).activity);
-    if (run.call && !run.call.regional) this.recordTrust(run.call.caller + " " + run.call.place, "Withdrew before engaging", 0);
+    if (run.call && !run.call.country && !run.call.regional) this.recordTrust(run.call.caller + " " + run.call.place, "Withdrew before engaging", 0);
     this.endRun(run, 0);
   }
 
@@ -1542,6 +1547,8 @@ export class Campaign {
 
   /** Where a team's fight happens: the city their base hides under, or the nearest one. */
   fightCity(team: number[]): City {
+    const country = this.ambush?.call?.country;
+    if (country) return byCountry.get(country)!.site;
     if (this.ambush?.call?.regional && this.town) return this.town;
     return cityOf(this.bases.find((b) => b.id === this.person(team[0])?.base) ?? this.bases[0]);
   }

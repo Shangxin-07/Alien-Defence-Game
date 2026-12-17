@@ -1,4 +1,8 @@
 import "./styles.css";
+import { politicalPanel } from "./ui/politics";
+import { politicalLayer } from "./geoscape/politicalLayer";
+import { byCountry, countryAt, homeCountry } from "./geoscape/countries";
+import { nationalRun, sponsors, SUPPORT } from "./campaign/politics";
 import { renderCity } from "./ui/city";
 import { CampaignStorage } from "./campaign/storage";
 import { saveControls } from "./ui/saves";
@@ -130,6 +134,27 @@ const regional = new Panel(regionPanel(host, () => {
 const panels = [recruitPanel, armouryPanel, allocationPanel, staffPanel, techPanel].map((make) => new Panel(make(host)));
 panels.push(scavenging, sightings, trust, threats, recovery, community, regional);
 let surveying = false;
+let political = false;
+let layer: ReturnType<typeof politicalLayer> | undefined;
+const blocOverlay = $("blocOverlay") as HTMLInputElement;
+blocOverlay.onchange = () => screen.classList.toggle("withBlocs", blocOverlay.checked);
+const politics = politicalPanel(host, land => {
+  globe.placeMarker(land.site);
+  view.flyTo(land.site.lat, land.site.lon);
+}, () => {
+  political = false;
+  globe.hideMarker();
+  refresh();
+});
+$("openPolitics").onclick = () => {
+  if (!campaign.town) return;
+  surveying = political = true;
+  picked = null;
+  if (clock.rate > 5) setRate(5);
+  const target = nationalRun(campaign)?.call?.country ?? campaign.politics.survey?.id;
+  politics.select(target ? byCountry.get(target)! : homeCountry(campaign.homeCity!));
+  resize();
+};
 let activeBase: BaseRecord | undefined;
 const inCity = () => !!campaign.homeCity && !surveying;
 const geoButtons = document.querySelectorAll<HTMLButtonElement>(".lockedGeo");
@@ -248,6 +273,12 @@ function cityNear(e: PointerEvent): LatLon | null {
 }
 
 view.onClick = (e) => {
+  if (political) {
+    const ll = pick(e);
+    const country = ll && countryAt(ll);
+    if (country) politics.select(country);
+    return;
+  }
   const ll = cityNear(e) ?? pick(e);
   if (!ll) return;
   picked = { kind: "site", ll };
@@ -368,7 +399,7 @@ function refreshBases() {
   $("globeSupplies").textContent = `${s.food} food (${days === Infinity ? "—" : `${days}d`}) · ${s.medicine} med · ${s.scrap} scrap · ${s.fuel} fuel · ${s.ammo} clips${mats}`;
   $("globeSupplies").className = days < 3 ? "bad" : "";
   $("grantStatus").hidden = !campaign.sponsored;
-  $("grantStatus").textContent = "Government grant · " + money(GRANT) + " in " + campaign.nextGrant + "d";
+  $("grantStatus").textContent = "Government grant · " + money(GRANT + sponsors(campaign)*SUPPORT) + " in " + campaign.nextGrant + "d";
   if (campaign.homeCity && inCity()) {
     renderCity(campaign, campaign.homeCity, {
       found, enterBase, scavenge: (id, area) => scavenging.show(id, area), respond: id => sightings.show(id),
@@ -432,6 +463,15 @@ function lightText(ll: LatLon): string {
 
 /** Redraws everything on the geoscape that follows the campaign: the command panel, the survey and any open panel. */
 function refresh() {
+  if (!surveying || !campaign.town) political = false;
+  screen.classList.toggle("political", political);
+  $("politics").hidden = !political;
+  $("openPolitics").hidden = !campaign.town;
+  if (political) {
+    politics.draw();
+    layer ??= politicalLayer();
+    globe.setPolitical(layer(campaign.politics, campaign.day, politics.current().id));
+  } else globe.setPolitical();
   const local = inCity();
   $("backToCity").hidden = !surveying;
   $("phaseLabel").textContent = campaign.sponsored ? "Reclamation  /  02" : "Local resistance  /  01";
@@ -445,7 +485,7 @@ function refresh() {
   $("commandScope").textContent = campaign.sponsored ? "Reclamation · " + campaign.homeCity!.name : local ? "Survival · " + SURVIVAL[campaign.survival].label : choosingCity() ? "Choose your starting city" : "Global defence network";
   view.enabled = !screen.hidden && !local;
   refreshBases();
-  if (!local) refreshSurvey();
+  if (!local && !political) refreshSurvey();
   for (const p of panels) p.refresh();
   ambush.check();
   showRecognition();
@@ -619,6 +659,7 @@ function frame(now: number) {
     const done = campaign.advanceTo(clock.time, true);
     clock.time = campaign.time;
     if (campaign.callNotice) {
+      if (political) { political = false; globe.hideMarker(); refresh(); }
       setRate(0);
       persist();
     }
@@ -635,7 +676,7 @@ function frame(now: number) {
   if (inCity()) return updateHud();
   view.update(dt, now);
   globe.setSun(subsolarPoint(clock.time));
-  globe.setBorderOpacity(0.85 * Math.min(1, Math.max(0, (3.3 - view.distance) / 0.8)));
+  globe.setBorderOpacity(political ? Number(blocOverlay.checked) : 0.85 * Math.min(1, Math.max(0, (3.3 - view.distance) / 0.8)));
   globe.update(now, view.distance);
   const { clientWidth, clientHeight } = canvas;
   labels.update(camera, view.distance, clientWidth, clientHeight);

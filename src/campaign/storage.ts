@@ -1,3 +1,4 @@
+import { validatePolitics } from "./politics";
 import { Campaign } from "./campaign";
 import { SAVE_VERSION } from "./save";
 import { project } from "./tech";
@@ -18,6 +19,7 @@ export function decodeSave(raw: string): Campaign {
       (c.bases.length && (!c.homeCity || c.bases.length > 2 || c.bases[0].city !== c.homeCity.name))) {
     throw new Error("Invalid home city");
   }
+  validatePolitics(c);
   const branch = c.bases[1];
   if (branch && (!c.town || !c.region.agreement || branch.id === c.bases[0].id || branch.site !== "remote" ||
       Math.abs(branch.lat - c.town.lat) > 1e-6 || Math.abs(branch.lon - c.town.lon) > 1e-6)) throw new Error("Invalid regional base");

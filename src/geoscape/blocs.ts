@@ -30,7 +30,7 @@ export const BLOCS: Bloc[] = [
   { id: "ocw", name: "Oceania Commonwealth", label: { lat: -26, lon: 134 } },
 ];
 
-interface Ring {
+export interface Ring {
   pts: number[]; // flat [lon*20, lat*20, ...]
   minX: number;
   maxX: number;
@@ -48,7 +48,7 @@ const shapes = data.blocs.map((b) => ({
   polys: b.polys.map((poly) => poly.map(toRing)),
 }));
 
-function toRing(pts: number[]): Ring {
+export function toRing(pts: number[]): Ring {
   let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
   for (let i = 0; i < pts.length; i += 2) {
     minX = Math.min(minX, pts[i]);
@@ -59,7 +59,7 @@ function toRing(pts: number[]): Ring {
   return { pts, minX, maxX, minY, maxY };
 }
 
-function inRing(x: number, y: number, r: Ring): boolean {
+export function inRing(x: number, y: number, r: Ring): boolean {
   if (x < r.minX || x > r.maxX || y < r.minY || y > r.maxY) return false;
   const p = r.pts;
   let inside = false;

@@ -1,3 +1,4 @@
+import { politicsDay, sponsors, SUPPORT } from "./politics";
 import type { Campaign } from "./campaign";
 import { missionFor } from "../missions";
 import { nextRequest } from "./region";
@@ -26,6 +27,7 @@ export function dailySimulation(c: Campaign, day: number, communityDay: () => vo
     });
     communityDay();
     if (c.sponsored) {
+      politicsDay(c, day);
       activityDay(c.region.threat, day, c.region.trust);
       if (day === c.region.nextDay) {
         c.region.kind = nextRequest(c.region);
@@ -46,6 +48,11 @@ export function dailySimulation(c: Campaign, day: number, communityDay: () => vo
   const sinceGrant = day - (c.recognitionDay ?? 0);
   if ((!c.homeCity || c.sponsored) && sinceGrant > 0 && sinceGrant % GRANT_DAYS === 0) {
     c.funds += GRANT;
+    const partners = sponsors(c) * SUPPORT;
+    if (partners) {
+      c.funds += partners;
+      c.news.push("Liberation partners · +$" + partners.toLocaleString("en-US"));
+    }
     c.news.push(`${c.sponsored ? "Local government" : "The council"} sends $${(GRANT / 1e6).toFixed(1)}M`);
   }
 }
