@@ -9,7 +9,7 @@ import type { PanelSpec, Ui } from "../panel";
 import { fillTeam, teamNames } from "../people";
 
 /** Runs that belong on the scavenging panel: out for supplies, or searching for places. */
-const scavenging = (r: Run) => !r.recruit && !r.call && !r.repair && !r.patrol && r.site !== "community";
+const scavenging = (r: Run) => r.transferTo === undefined && !r.recruit && !r.call && !r.repair && !r.patrol && r.site !== "community";
 
 /** Scavenging: the stores, the black market, and sending people out for supplies or new places. */
 export function scavengePanel(ui: Ui): PanelSpec {

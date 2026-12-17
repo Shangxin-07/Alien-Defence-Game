@@ -223,6 +223,7 @@ canvas.addEventListener("pointerleave", (e) => {
   updatePreview();
 });
 
+cam.onCancel = () => setTool({ kind: "inspect" });
 cam.onClick = (e) => {
   lastPointer = e.pointerType === "mouse" ? "mouse" : "touch";
   const c = pickCell(e);

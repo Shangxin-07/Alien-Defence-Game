@@ -33,6 +33,9 @@
         <div class="row"><span>Funds</span><span id="globeFunds">—</span></div>
         <button type="button" id="backToCity" class="go" hidden>City command</button>
         <div id="grantStatus" class="spoils" hidden></div>
+        <button id="openRegion" class="staffbtn" type="button" hidden>
+          <span class="name">Regional operations</span><span class="meta" id="regionSummary"></span>
+        </button>
         <button id="openTrust" class="staffbtn" type="button" hidden>
           <span class="name">Local trust</span><span id="localTrust" class="meta"></span>
         </button>
@@ -132,6 +135,24 @@
           <p class="note">Ranges are estimates. Reports go stale after four days and lose their rating after ten. Higher activity means more sightings and a greater share of incidents involving aliens.</p>
         </div>
       </div>
+      <div class="modal" id="regionModal" hidden>
+        <div class="card staffcard" role="dialog" aria-modal="true" aria-labelledby="regionTitle">
+          <div class="cardhead"><h1 id="regionTitle">Regional operations</h1><button id="closeRegion" type="button">Close</button></div>
+          <div id="regionRoute"></div>
+          <div class="sendrow"><span id="regionalIntel"></span><button type="button" id="locateTown">View on Geoscape</button></div>
+          <p id="regionalReport"></p>
+          <section id="agreementTerms">
+            <h2 id="agreementTitle"></h2>
+            <p id="branchBenefit"></p>
+            <div class="sendrow"><span id="branchStatus"></span><button type="button" class="go" id="branchAction">Establish base</button></div>
+          </section>
+          <h2 id="requestTitle"></h2>
+          <p id="requestBrief"></p>
+          <div class="seg" id="departureOptions"></div>
+          <ul id="regionalTeam" class="people"></ul>
+          <div class="sendrow" id="regionalDispatch"><span id="regionalOdds"></span><button id="sendRegional" type="button" class="go">Dispatch convoy</button></div>
+        </div>
+      </div>
       <div class="modal" id="recognition" hidden>
         <div class="card" role="dialog" aria-modal="true" aria-labelledby="contactTitle">
           <small>LOCAL GOVERNMENT &nbsp; / &nbsp; PHASE 02</small>
@@ -139,7 +160,7 @@
           <p id="contactCity"></p>
           <p>“When our neighbours called, your people showed up. We want to back your team. You decide where the money does the most good.”</p>
           <div id="grantTerms"></div>
-          <p>Buy supplies at fixed prices in Scavenging or hire specialists in Recruitment. The Geoscape is open for surveys. Your base and city operations stay in place.</p>
+          <p>Buy supplies at fixed prices in Scavenging or hire specialists in Recruitment. Open Regional operations to answer a nearby town’s request for help and earn a second base.</p>
           <div class="actions"><button id="reviewSupplies" type="button">Review supplies</button><button type="button" id="continueCity" class="go">Return to city</button></div>
         </div>
       </div>
@@ -205,7 +226,7 @@
           </div>
           <section id="paidHiring" hidden>
             <h2>Government recruitment</h2>
-            <div class="sendrow"><select id="hireRole" aria-label="Role to hire"></select><button id="hirePerson" class="go" type="button"></button></div>
+            <div class="sendrow"><select id="hireBase" aria-label="Destination base"></select><select id="hireRole" aria-label="Role to hire"></select><button id="hirePerson" class="go" type="button"></button></div>
             <p id="hireTerms" class="dim"></p>
           </section>
           <h2>Want to join</h2>

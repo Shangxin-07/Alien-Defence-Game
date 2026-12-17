@@ -7,10 +7,11 @@ import type { PanelSpec, Ui } from "../panel";
 
 export function recruitPanel(ui: Ui): PanelSpec {
   const role = $("hireRole") as HTMLSelectElement;
+  const destination = $("hireBase") as HTMLSelectElement;
   const hire = $("hirePerson") as HTMLButtonElement;
   for (const name of HIRE_ROLES) role.add(new Option(name, name));
   hire.onclick = () => {
-    const p = ui.campaign.hire(role.value);
+    const p = ui.campaign.hire(role.value, Number(destination.value));
     ui.persist();
     ui.refresh();
     ui.toast(p.name + " joined as " + p.role);
@@ -27,10 +28,14 @@ export function recruitPanel(ui: Ui): PanelSpec {
 
   function draw() {
     const { campaign } = ui;
+    const previous = destination.value;
+    destination.replaceChildren(...campaign.bases.map(b => new Option(b.name, String(b.id))));
+    if (campaign.bases.some(b => String(b.id) === previous)) destination.value = previous;
+    destination.hidden = campaign.bases.length < 2;
     $("paidHiring").hidden = !campaign.sponsored;
     hire.textContent = "Hire · " + money(HIRE_COST);
     hire.disabled = campaign.funds < HIRE_COST;
-    $("hireTerms").textContent = (campaign.bases[0]?.name ?? "") + " · " + money(campaign.funds) + " available · One ration per day";
+    $("hireTerms").textContent = money(campaign.funds) + " available · One ration per day";
     const list = $("candidateList");
     list.replaceChildren();
     for (const c of campaign.candidates) {
@@ -45,7 +50,7 @@ export function recruitPanel(ui: Ui): PanelSpec {
         const skills = skillLine(c.skills);
         li.querySelector(".attrs")!.textContent = `${attributeLine(c.attributes)}${skills ? ` · ${skills}` : ""}`;
       }
-      li.querySelector(".want")!.textContent = c.rescued ? "Rescued civilian · Volunteers freely · Needs one ration a day" : `Wants ${WANT_TEXT[c.wants](c.amount)}`;
+      li.querySelector(".want")!.textContent = c.rescued ? (c.regional ? campaign.town?.name + " · " : "") + "Rescued civilian · Volunteers freely · Needs one ration a day" : `Wants ${WANT_TEXT[c.wants](c.amount)}`;
       const reason = campaign.checkCandidate(c.id);
       const yes = li.querySelector(".yes") as HTMLButtonElement;
       yes.disabled = !!reason;

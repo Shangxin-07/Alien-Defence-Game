@@ -1,3 +1,4 @@
+import { Gestures } from "../gestures";
 import { MathUtils, PerspectiveCamera, Vector3 } from "three";
 
 const MIN_DISTANCE = 9;
@@ -24,21 +25,23 @@ export class TacticalCamera {
   /** Goes up whenever the player moves the view themselves, so the action camera can back off. */
   touched = 0;
 
-  private readonly pointers = new Map<number, { x: number; y: number }>();
-  private dragMoved = 0;
-  private pinch: { span: number; distance: number } | null = null;
+  private readonly gestures: Gestures;
 
-  constructor(private readonly camera: PerspectiveCamera, private readonly el: HTMLElement) {
-    el.addEventListener("pointerdown", this.down);
-    el.addEventListener("pointermove", this.move);
-    el.addEventListener("pointerup", this.up);
-    el.addEventListener("pointercancel", this.up);
-    el.addEventListener("wheel", this.wheel, { passive: false });
-    el.addEventListener("contextmenu", (e) => e.preventDefault());
+  constructor(private readonly camera: PerspectiveCamera, el: HTMLElement) {
+    this.gestures = new Gestures(el, {
+      click: e => this.onClick(e),
+      zoom: factor => this.zoomBy(factor),
+      secondary: e => this.onTurn(e),
+      drag: (dx, dy, _dt, e) => {
+        this.touched++;
+        if (e.buttons & 2) this.targetYaw = this.yaw = this.yaw - dx * .35;
+        else this.pan(dx, dy);
+      },
+    });
   }
 
   get isDragging(): boolean {
-    return this.pointers.size > 0 && this.dragMoved >= 6;
+    return this.gestures.dragging;
   }
 
   zoomBy(factor: number): void {
@@ -106,55 +109,4 @@ export class TacticalCamera {
     this.targetFocus.z = MathUtils.clamp(this.targetFocus.z - (right.z * dx - fwd.z * dy) * s, -b, b);
     this.focus.copy(this.targetFocus);
   }
-
-  private down = (e: PointerEvent) => {
-    this.el.setPointerCapture(e.pointerId);
-    this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    this.dragMoved = 0;
-    if (this.pointers.size === 2) {
-      const [a, b] = [...this.pointers.values()];
-      this.pinch = { span: Math.hypot(a.x - b.x, a.y - b.y), distance: this.targetDistance };
-    }
-  };
-
-  private move = (e: PointerEvent) => {
-    const p = this.pointers.get(e.pointerId);
-    if (!p) return;
-    const dx = e.clientX - p.x;
-    const dy = e.clientY - p.y;
-    p.x = e.clientX;
-    p.y = e.clientY;
-    if (this.pointers.size === 2 && this.pinch) {
-      const [a, b] = [...this.pointers.values()];
-      const span = Math.hypot(a.x - b.x, a.y - b.y);
-      this.targetDistance = MathUtils.clamp(this.pinch.distance * (this.pinch.span / Math.max(1, span)), MIN_DISTANCE, MAX_DISTANCE);
-      this.dragMoved += 99;
-      this.touched++;
-      return;
-    }
-    this.dragMoved += Math.abs(dx) + Math.abs(dy);
-    if (this.dragMoved < 6) return;
-    this.touched++;
-    this.el.classList.add("dragging");
-    // Right button turns the view; anything else pans.
-    if (e.buttons & 2) this.targetYaw = this.yaw = this.yaw - dx * 0.35;
-    else this.pan(dx, dy);
-  };
-
-  private up = (e: PointerEvent) => {
-    if (!this.pointers.delete(e.pointerId)) return;
-    if (this.pointers.size < 2) this.pinch = null;
-    if (this.pointers.size === 0) {
-      this.el.classList.remove("dragging");
-      if (this.dragMoved < 6 && e.type === "pointerup") {
-        if (e.button === 0) this.onClick(e);
-        else if (e.button === 2) this.onTurn(e);
-      }
-    }
-  };
-
-  private wheel = (e: WheelEvent) => {
-    e.preventDefault();
-    this.zoomBy(Math.exp(e.deltaY * 0.0012));
-  };
 }

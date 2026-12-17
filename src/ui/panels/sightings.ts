@@ -82,7 +82,7 @@ export function sightingsPanel(ui: Ui): PanelSpec {
       li.innerHTML = `<div><b></b><div class="meta"></div></div>`;
       li.querySelector("b")!.textContent = `${briefFor(r.call!).name} ${r.call!.place}`;
       const state = r.ambush ? "in a fight" : r.arrived ? `trail was cold, home in ${hoursText((r.back! - now) / HOUR_MS)}` : `there in ${hoursText((r.arrive! - now) / HOUR_MS)}`;
-      li.querySelector(".meta")!.textContent = `${teamNames(campaign, r.team)} · ${r.by === "car" ? "by car" : "on foot"} · ${state}`;
+      li.querySelector(".meta")!.textContent = `${teamNames(campaign, r.team)} · ${r.call?.regional ? "relief convoy" : r.by === "car" ? "by car" : "on foot"} · ${state}`;
       out.appendChild(li);
     }
     if (!campaign.runs.some((x) => x.call)) out.innerHTML = `<li class="dim">Nobody is out.</li>`;

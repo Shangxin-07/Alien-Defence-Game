@@ -8,6 +8,7 @@ import { JOB_NAMES, Job, Person, fitToWork } from "../campaign/staff";
 export function doing(campaign: Campaign, p: Person): string {
   const run = campaign.runs.find((r) => r.id === p.away);
   if (!run) return "";
+  if (run.transferTo !== undefined) return "Travelling to " + run.where + " · " + Math.ceil((run.arrive! - campaign.time) / 60000) + " min remaining";
   return run.recruit ? "out recruiting" : run.search ? "out searching" : run.call ? "answering a call" : run.repair ? "fixing a car" : `out at ${runWhere(run)}`;
 }
 
@@ -40,6 +41,7 @@ export function kitWarn(campaign: Campaign, p: Person): string {
 }
 
 export interface TeamPick {
+  base?: number;
   /** Who's ticked. People who can't go are taken out of it. */
   team: Set<number>;
   /** The duty the trip counts as, for allocation warnings and locks. */
@@ -52,14 +54,21 @@ export interface TeamPick {
   changed(): void;
 }
 
+export function pruneTeam(campaign: Campaign, { team, duty, base }: TeamPick) {
+  const available = new Set(campaign.staff.filter(p =>
+    campaign.canScavenge(p, base) && !dutyClash(p, duty)?.locked).map(p => p.id));
+  for (const id of team) if (!available.has(id)) team.delete(id);
+  return available;
+}
+
 /** Fills a "who goes" list with a tick box for everyone, greying out anyone who can't go. */
 export function fillTeam(list: HTMLElement, campaign: Campaign, pick: TeamPick) {
   const { team } = pick;
+  const available = pruneTeam(campaign, pick);
   list.replaceChildren();
   for (const p of campaign.staff) {
     const note = dutyNote(p, pick.duty);
-    const free = campaign.canScavenge(p) && !note.locked;
-    if (!free) team.delete(p.id);
+    const free = available.has(p.id);
     const li = document.createElement("li");
     li.innerHTML = `<label><input type="checkbox" /><span><b></b> <span class="dim"></span><span class="meta"></span></span></label>`;
     const box = li.querySelector("input")!;
@@ -67,9 +76,10 @@ export function fillTeam(list: HTMLElement, campaign: Campaign, pick: TeamPick) 
     box.disabled = !free || (!box.checked && team.size >= pick.max);
     li.querySelector("b")!.textContent = p.name;
     li.querySelector(".dim")!.textContent = p.role;
+    const stationed = campaign.bases.length > 1 ? campaign.bases.find(b => b.id === p.base)?.name + " · " : "";
     const state = p.away ? "already out" : !fitToWork(p) ? "too hurt" : `${JOB_NAMES[p.job].toLowerCase()} now`;
     const kit = pick.showKit ? ` · HP ${p.health}/${p.stats.health} · ${describeKit(p.kit ?? noKit())}${kitWarn(campaign, p)}` : "";
-    li.querySelector(".meta")!.textContent = ` · ${state}${note.text}${kit}`;
+    li.querySelector(".meta")!.textContent = ` · ${stationed}${state}${note.text}${kit}`;
     box.addEventListener("change", () => {
       if (box.checked) team.add(p.id);
       else team.delete(p.id);

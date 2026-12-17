@@ -243,36 +243,8 @@ export class TacMap {
    * shot flying on past what it missed.
    */
   line(a: Point, b: Point): LinePoint[] {
-    const az = lvl(a);
-    const bz = lvl(b);
-    const out: LinePoint[] = [{ x: a.x, y: a.y, z: az }];
-    const d = dist(a, b);
-    const steps = Math.ceil(d * 4);
-    let lx = a.x;
-    let ly = a.y;
-    let lz = az;
-    for (let s = 1; s <= steps; s++) {
-      const t = s / steps;
-      const x = Math.round(a.x + (b.x - a.x) * t);
-      const y = Math.round(a.y + (b.y - a.y) * t);
-      // The level the line is in: eyes are half a storey up.
-      const z = Math.floor(az + EYE + (bz - az) * t);
-      if (x === lx && y === ly && z === lz) continue;
-      // Diagonal hop: if both corner tiles block, the line is blocked; record the worse one.
-      if (x !== lx && y !== ly) {
-        const c1 = this.blocksSight(x, ly, lz);
-        const c2 = this.blocksSight(lx, y, lz);
-        if (c1 && c2) out.push({ x, y: ly, z: lz });
-      }
-      if (z !== lz) {
-        // Up or down through the floor between: only where nothing solid is in the way.
-        const through = z > lz ? this.slab(x, y, z) : this.slab(x, y, lz);
-        out.push(through ? { x, y, z, slab: true } : { x, y, z });
-      } else out.push({ x, y, z });
-      lx = x;
-      ly = y;
-      lz = z;
-    }
+    const out = [{ x: a.x, y: a.y, z: lvl(a) }];
+    this.trace(a, b, out);
     return out;
   }
 
@@ -286,6 +258,12 @@ export class TacMap {
    * `line`, without building it, since sight checks run for every tile every step.
    */
   clearLine(a: Point, b: Point): boolean {
+    return this.trace(a, b);
+  }
+
+  /** With an output list, collect the whole trajectory even beyond obstructions.
+   * Visibility queries omit the list and stop on first obstruction without allocating. */
+  private trace(a: Point, b: Point, out?: LinePoint[]): boolean {
     const az = a.z ?? 0;
     const bz = b.z ?? 0;
     const steps = Math.ceil(dist(a, b) * 4);
@@ -299,9 +277,13 @@ export class TacMap {
       const y = Math.round(a.y + (b.y - a.y) * t);
       const z = Math.floor(az + EYE + (bz - az) * t);
       if (x === lx && y === ly && z === lz) continue;
-      if (x !== lx && y !== ly && this.blocksSight(x, ly, lz) && this.blocksSight(lx, y, lz)) return false;
-      if (z !== lz && (z > lz ? this.slab(x, y, z) : this.slab(x, y, lz))) return false;
-      if ((x !== b.x || y !== b.y || z !== end) && this.blocksSight(x, y, z)) return false;
+      if (x !== lx && y !== ly && this.blocksSight(x, ly, lz) && this.blocksSight(lx, y, lz)) {
+        if (!out) return false;
+        out.push({ x, y: ly, z: lz });
+      }
+      const slab = z !== lz && this.slab(x, y, Math.max(z, lz));
+      if (out) out.push(slab ? { x, y, z, slab: true } : { x, y, z });
+      else if (slab || ((x !== b.x || y !== b.y || z !== end) && this.blocksSight(x, y, z))) return false;
       lx = x;
       ly = y;
       lz = z;

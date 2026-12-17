@@ -15,17 +15,46 @@ export function decodeSave(raw: string): Campaign {
   const c = Campaign.load(data);
   if ((data.homeCity !== undefined && !c.homeCity) ||
       (c.prologue && c.prologue.city !== c.homeCity?.name) ||
-      (c.bases.length && (!c.homeCity || c.bases.length > 1 || c.bases[0].city !== c.homeCity.name))) {
+      (c.bases.length && (!c.homeCity || c.bases.length > 2 || c.bases[0].city !== c.homeCity.name))) {
     throw new Error("Invalid home city");
   }
+  const branch = c.bases[1];
+  if (branch && (!c.town || !c.region.agreement || branch.id === c.bases[0].id || branch.site !== "remote" ||
+      Math.abs(branch.lat - c.town.lat) > 1e-6 || Math.abs(branch.lon - c.town.lon) > 1e-6)) throw new Error("Invalid regional base");
   if (c.research.active && !project(c.research.active)) throw new Error("Unknown project");
   for (const b of c.bases) {
     if (!Number.isFinite(b.lat) || !Number.isFinite(b.lon) || typeof b.name !== "string") throw new Error("Invalid base");
     b.layout.stats();
   }
-  for (const r of c.runs) {
-    if (!r.team.length || r.team.some(id => !c.staff.some(p => p.id === id))) throw new Error("Invalid team");
+  if (![c.ids.person, c.ids.run, c.ids.base].every(id => Number.isSafeInteger(id) && id > 0) ||
+      c.bases.some(b => !Number.isSafeInteger(b.id) || b.id < 1 || b.id >= c.ids.base))
+    throw new Error("Invalid campaign counters");
+  if (c.runs.filter(r => r.call?.regional).length > 1 || c.calls.some(call => call.regional))
+    throw new Error("Invalid regional dispatch");
+  const staff = new Map(c.staff.map(p => [p.id, p]));
+  const deployed = new Set<number>();
+  const runs = new Set<number>();
+  if (staff.size !== c.staff.length) throw new Error("Duplicate personnel");
+  for (const p of c.staff) {
+    if (!Number.isSafeInteger(p.id) || p.id < 1 || p.id >= c.ids.person ||
+        (c.bases.length && !c.bases.some(b => b.id === p.base))) throw new Error("Invalid staff assignment");
   }
+  for (const r of c.runs) {
+    if (!Number.isSafeInteger(r.id) || r.id < 1 || r.id >= c.ids.run || runs.has(r.id) ||
+        !Array.isArray(r.team) || !r.team.length) throw new Error("Invalid team");
+    if (r.transferTo !== undefined && (r.team.length !== 1 || r.call || r.ambush || r.arrived ||
+        r.site !== "sighting" || !Number.isFinite(r.arrive) || !branch ||
+        !c.bases.some(b => b.id === r.transferTo) || staff.get(r.team[0])?.base === r.transferTo))
+      throw new Error("Invalid transfer");
+    runs.add(r.id);
+    for (const id of r.team) {
+      const p = staff.get(id);
+      if (!p || deployed.has(id) || p.away !== r.id || (r.call && p.base !== r.call.base))
+        throw new Error("Invalid team assignment");
+      deployed.add(id);
+    }
+  }
+  if (c.staff.some(p => p.away !== undefined && !deployed.has(p.id))) throw new Error("Missing deployment");
   return c;
 }
 

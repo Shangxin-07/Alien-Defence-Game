@@ -169,8 +169,7 @@ const pick = <T,>(weights: [T, number][], r: number): T => {
 export function rollForce(seed: number, sighting: boolean, kind?: MissionKind): Force {
   const rand = mulberry32((seed ^ 0x5eed) >>> 0);
   const race = pick<RaceId>(sighting ? [["strider", 50], ["brute", 25], ["shade", 25]] : [["strider", 60], ["brute", 20], ["shade", 20]], rand());
-  const size = kind === "evacuation" ? 6 : kind === "infestation" ? 4 : kind === "raid" ? 3 :
-    kind === "investigation" ? 1 : sighting ? pick([[1, 50], [2, 35], [3, 15]], rand()) : 1;
+  const size = MISSIONS[kind ?? "sighting"].force ?? (sighting ? pick([[1, 50], [2, 35], [3, 15]], rand()) : 1);
   return { race, squad: rollSquad(race, size, rand), straggler: !sighting };
 }
 

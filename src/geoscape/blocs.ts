@@ -70,7 +70,7 @@ function inRing(x: number, y: number, r: Ring): boolean {
   return inside;
 }
 
-function containing(lat: number, lon: number): Bloc | null {
+export function containing(lat: number, lon: number): Bloc | null {
   const x = lon * 20;
   const y = lat * 20;
   for (const s of shapes) {

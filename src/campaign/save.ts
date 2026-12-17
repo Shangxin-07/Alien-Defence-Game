@@ -1,3 +1,4 @@
+import { Region, newRegion } from "./region";
 import { Community, newCommunity, validateCommunity } from "./community";
 import { MISSIONS } from "../missions";
 import type { TrustEntry } from "./trust";
@@ -50,6 +51,7 @@ export interface SavedCampaign {
   threat?: ThreatState;
   recovery?: Recovery[];
   community?: Community;
+  region?: Region;
   survival?: Survival;
   localAid?: string;
   trust?: number;
@@ -82,6 +84,7 @@ export function toSave(c: Campaign): SavedCampaign {
     threat: c.threat,
     recovery: c.recovery,
     community: c.community,
+    region: { ...c.region, town: c.town },
     survival: c.survival,
     localAid: c.localAid,
     trust: c.trust,
@@ -150,15 +153,29 @@ export function restore(c: Campaign, data: SavedCampaign): void {
     (!r.contacted && (r.calm || r.repaired)) || (r.open && (!r.repaired || r.calm !== CALM_DAYS)) ||
     (r.warning && !r.open))) throw new Error("Invalid city recovery");
   c.threat = data.threat ?? createThreat(c.random.state);
-  if (!Number.isSafeInteger(c.threat.seed) || c.threat.seed < 0 || c.threat.areas.length !== AREAS.length ||
-      c.threat.areas.some(a => !Number.isFinite(a.activity) || a.activity < 0 || a.activity > 100 ||
+  c.region = { ...newRegion(c.threat.seed), ...data.region };
+  const region = c.region;
+  const town = region.town;
+  if (town !== undefined && (!c.sponsored || !town || typeof town.name !== "string" ||
+      !/^[a-zA-Z -]{1,50}$/.test(town.name) || !Number.isFinite(town.lat) || Math.abs(town.lat) > 90 ||
+      !Number.isFinite(town.lon) || Math.abs(town.lon) > 180 || town.tier !== 2)) throw new Error("Invalid town");
+  if (!Number.isSafeInteger(region.trust) || !Number.isSafeInteger(region.rescuesSinceVolunteer) ||
+      region.rescuesSinceVolunteer < 0 || region.rescuesSinceVolunteer >= 5 || typeof region.localAid !== "string")
+    throw new Error("Invalid regional support");
+  if (![region.attempts, region.completed, region.nextDay].every(n => Number.isSafeInteger(n) && n >= 0) ||
+      region.completed > region.attempts || region.agreement !== (region.completed > 0) ||
+      !["raid", "sighting", "evacuation", "infestation"].includes(region.kind) ||
+      (!region.agreement && region.kind !== "evacuation") || typeof region.report !== "string" || (region.attempts && !c.sponsored)) throw new Error("Invalid regional history");
+  for (const [state, count] of [[c.threat, AREAS.length], [region.threat, 1]] as const)
+    if (!Number.isSafeInteger(state.seed) || state.seed < 0 || state.areas.length !== count ||
+      state.areas.some(a => !Number.isFinite(a.activity) || a.activity < 0 || a.activity > 100 ||
         !Array.isArray(a.reports) || a.reports.some(r => !Number.isFinite(r.estimate) || !Number.isFinite(r.error) ||
           !Number.isSafeInteger(r.day) || typeof r.source !== "string"))) throw new Error("Invalid threat history");
   c.prologue = data.prologue ?? null;
-  c.ids.person = data.nextPerson ?? 1;
+  c.ids.person = data.nextPerson ?? (data.staff ?? []).reduce((id, p) => Math.max(id, p.id + 1), 1);
   if (data.supplies) c.supplies = { ...START_SUPPLIES, ...data.supplies };
   if (data.runs) c.runs.push(...data.runs);
-  c.ids.run = data.nextRun ?? 1;
+  c.ids.run = data.nextRun ?? c.runs.reduce((id, r) => Math.max(id, r.id + 1), 1);
   if (data.places) {
     c.places = data.places.map((p) => ({ ...p, stock: { ...emptySupplies(), ...p.stock } }));
     c.ids.place = data.nextPlace ?? c.places.reduce((n, p) => Math.max(n, p.id + 1), 1);
@@ -176,6 +193,11 @@ export function restore(c: Campaign, data: SavedCampaign): void {
       if (call.kind !== undefined && !Object.prototype.hasOwnProperty.call(MISSIONS, call.kind)) throw new Error("Invalid mission");
     }
     for (const r of c.runs) {
+      if (r.call?.regional) {
+        if (!c.sponsored || r.call.kind !== region.kind || r.call.id !== -region.attempts || !region.attempts || r.area !== undefined || r.site !== "sighting" || !Number.isFinite(r.arrive) ||
+            !data.bases.some(b => b.id === r.call!.base) || (r.arrived && !r.ambush)) throw new Error("Invalid relief convoy");
+        continue;
+      }
       if (r.site === "community" && (r.area === undefined || r.team.length !== 1 || r.daysLeft !== 1 ||
           r.call || r.ambush || r.patrol || r.repair || r.search || r.recruit)) throw new Error("Invalid community project");
       if (r.patrol && (r.area === undefined || r.site !== "sighting" || r.call)) throw new Error("Invalid patrol");

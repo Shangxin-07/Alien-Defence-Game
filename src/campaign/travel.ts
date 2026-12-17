@@ -23,7 +23,7 @@ export function advanceTravel(state: TravelState, until: number, returnHome: (ru
     let next: Run | undefined;
     let at = Infinity;
     for (const run of state.runs) {
-      if (!run.call || run.ambush) continue;
+      if ((!run.call && run.transferTo === undefined) || run.ambush) continue;
       const when = run.arrived ? run.back! : run.arrive!;
       if (when <= until && when < at) {
         at = when;
@@ -32,13 +32,13 @@ export function advanceTravel(state: TravelState, until: number, returnHome: (ru
     }
     if (!next) break;
     state.time = Math.max(state.time, at);
-    if (next.arrived) {
+    if (next.arrived || next.transferTo !== undefined) {
       returnHome(next);
       continue;
     }
     next.arrived = true;
     const call = next.call!;
-    if (state.rand() < freshness(call, at)) {
+    if (call.regional || state.rand() < freshness(call, at)) {
       next.ambush = true;
       state.news.push(briefFor(call).name + " · Team arrived " + call.place);
       break;

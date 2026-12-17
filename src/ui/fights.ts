@@ -110,7 +110,7 @@ export function ambushDialog(host: FightHost): { check(): void } {
     openCombat({
       cityMode: !!campaign.homeCity,
       prologue: fight,
-      trustPreview: r => preview(r, !!run.call),
+      trustPreview: r => preview(r, !!run.call, run.call?.regional ? city.name : "Local"),
       knowledge,
       finish: (r) => {
         campaign.resolveAmbush({
@@ -137,9 +137,9 @@ export function ambushDialog(host: FightHost): { check(): void } {
   return { check };
 }
 
-function preview(result: CombatResult, call: boolean) {
+function preview(result: CombatResult, call: boolean, place = "Local") {
   const impact = missionTrust(result, call);
-  return `Local trust ${signed(impact.delta)} · ${impact.detail}`;
+  return `${place} trust ${signed(impact.delta)} · ${impact.detail}`;
 }
 
 /** The opening battle: one night in a city, hunted by a single alien. Whoever gets out becomes your first staff. */

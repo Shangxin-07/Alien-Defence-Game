@@ -50,7 +50,7 @@ export function activityDay(state: ThreatState, day: number, trust: number) {
     area.activity = clamp(area.activity + Math.floor(rand() * 9) - 4 + drift);
   }
   const period = standing(trust) === "Proven" ? 1 : 3;
-  if (day % period === 0) observe(state, (Math.floor(day / period) + state.seed) % AREAS.length, "Local contacts", day, trust);
+  if (day % period === 0) observe(state, (Math.floor(day / period) + state.seed) % state.areas.length, "Local contacts", day, trust);
 }
 
 /** Hotter areas generate more of the city's calls. Even a quiet area can have an incident. */

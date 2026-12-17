@@ -27,6 +27,7 @@ import { scavengePanel } from "./ui/panels/scavenge";
 import { sightingsPanel } from "./ui/panels/sightings";
 import { staffPanel } from "./ui/panels/staff";
 import { communityPanel } from "./ui/panels/community";
+import { regionPanel } from "./ui/panels/region";
 import { recoveryPanel } from "./ui/panels/recovery";
 import { threatPanel } from "./ui/panels/threat";
 import { trustPanel } from "./ui/panels/trust";
@@ -112,17 +113,32 @@ const threats = new Panel(threatPanel(host, area => {
   threats.hide();
   recovery.show(area);
 }));
+const regional = new Panel(regionPanel(host, () => {
+  regional.hide();
+  const town = campaign.town!;
+  surveying = true;
+  picked = campaign.bases[1] ? { kind: "base", id: campaign.bases[1].id } : { kind: "site", ll: town };
+  globe.hideMarker();
+  refresh();
+  resize();
+  view.targetDistance = 1.65;
+  view.flyTo(town.lat, town.lon);
+}, () => {
+  regional.hide();
+  enterBase(campaign.bases[1]);
+}));
 const panels = [recruitPanel, armouryPanel, allocationPanel, staffPanel, techPanel].map((make) => new Panel(make(host)));
-panels.push(scavenging, sightings, trust, threats, recovery, community);
+panels.push(scavenging, sightings, trust, threats, recovery, community, regional);
 let surveying = false;
+let activeBase: BaseRecord | undefined;
 const inCity = () => !!campaign.homeCity && !surveying;
 const geoButtons = document.querySelectorAll<HTMLButtonElement>(".lockedGeo");
 for (const button of geoButtons) {
   button.addEventListener("click", () => {
     if (!campaign.sponsored) return toast("You are currently limited to this city.");
     surveying = true;
-    const base = campaign.bases[0];
-    if (screen.hidden) leaveBase(base);
+    const base = activeBase ?? campaign.bases[0];
+    if (activeBase) leaveBase(activeBase);
     picked = { kind: "base", id: base.id };
     globe.hideMarker();
     refresh();
@@ -239,6 +255,10 @@ view.onClick = (e) => {
   refresh();
 };
 marks.onPick = (id) => {
+  if (id === -1 && campaign.town) {
+    regional.show();
+    return;
+  }
   const b = campaign.bases.find((x) => x.id === id);
   if (!b) return;
   picked = { kind: "base", id };
@@ -317,6 +337,7 @@ function baseSummary(b: BaseRecord): string {
   const { building, radar } = b.layout.stats();
   const cover = b.layout.cover();
   const parts = [placeOf(b)];
+  if (campaign.bases.length > 1) parts.push(campaign.staff.filter(p => p.base === b.id).length + " staff");
   if (cover !== null) parts.push(`cover ${cover}%`);
   if (radar) parts.push(`radar ${radar} nmi`);
   if (building) parts.push(`${building} building`);
@@ -354,8 +375,10 @@ function refreshBases() {
     });
     return;
   }
+  const markers = campaign.bases.map((b) => ({ id: b.id, name: b.name, lat: b.lat, lon: b.lon, covert: b.site === "city" }));
+  if (campaign.town && !campaign.bases[1]) markers.push({ ...campaign.town, id: -1, covert: false });
   marks.set(
-    campaign.bases.map((b) => ({ id: b.id, name: b.name, lat: b.lat, lon: b.lon, covert: b.site === "city" })),
+    markers,
     picked?.kind === "base" ? picked.id : null,
   );
   globe.setRadar(campaign.radar().map((r) => ({ lat: r.lat, lon: r.lon, radius: nmiToRadians(r.nmi) })));
@@ -392,7 +415,7 @@ function refreshSurvey() {
   if (s.city) globe.placeMarker(at);
   const { terrain, territory } = describe(at);
   const kind = !s.site ? "None" : s.site === "city" ? `Covert, under ${s.city!.name}` : `Remote, ${terrain.toLowerCase()}`;
-  box.innerHTML = `<b>Site survey</b>
+  box.innerHTML = `<b>${campaign.town && ll === campaign.town ? escape(campaign.town.name) + " · Relief site" : "Site survey"}</b>
     <div class="row"><span>Position</span><span>${formatLatLon(at)}</span></div>
     <div class="row"><span>Territory</span><span>${escape(territory)}</span></div>
     <div class="row"><span>Base</span><span>${escape(kind)}</span></div>
@@ -456,6 +479,7 @@ function completed(done: Completion[]) {
 
 // ---------- Base screen ----------
 function enterBase(b: BaseRecord) {
+  activeBase = b;
   host.leaveGlobe();
   $("nav").textContent = campaign.homeCity ? "City" : "Geoscape";
   $("baseGeo").hidden = !campaign.homeCity;
@@ -493,6 +517,7 @@ function enterBase(b: BaseRecord) {
 }
 
 function leaveBase(b: BaseRecord) {
+  activeBase = undefined;
   campaign.settle(b);
   persist();
   closeBase();
@@ -581,7 +606,7 @@ function frame(now: number) {
   const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
   last = now;
   requestAnimationFrame(frame);
-  if (screen.hidden || !$("recognition").hidden || saves.open || sightings.isOpen || trust.isOpen || threats.isOpen || recovery.isOpen || community.isOpen) {
+  if (screen.hidden || !$("recognition").hidden || saves.open || sightings.isOpen || trust.isOpen || threats.isOpen || recovery.isOpen || community.isOpen || regional.isOpen) {
     if (clock.rate > 5) setRate(5);
     return;
   }

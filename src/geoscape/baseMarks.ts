@@ -29,7 +29,7 @@ export class BaseMarks {
     this.marks = bases.map((b) => {
       const el = document.createElement("button");
       el.type = "button";
-      el.className = `basemark${b.covert ? " covert" : ""}${b.id === selected ? " selected" : ""}`;
+      el.className = `basemark${b.id === -1 ? " relief" : ""}${b.id !== bases[0].id ? " secondary" : ""}${b.covert ? " covert" : ""}${b.id === selected ? " selected" : ""}`;
       el.innerHTML = `<i></i><span></span>`;
       el.querySelector("span")!.textContent = b.name;
       el.addEventListener("click", () => this.onPick(b.id));

@@ -70,7 +70,28 @@ cannot be repeated by losing and regaining trust. Older saves already at Proven 
 Scavenging now offers government supplies at half the standard market price with no price
 increases. Hire a specialist by role for $100,000 in Recruitment. Each hire needs a daily ration.
 Keep answering calls, restoring services and fighting the remaining aliens. Use Geoscape to
-survey the world and City command to return. Additional base agreements are still planned.
+survey the world and City command to return.
+
+## Regional operations
+
+Once recognised, open **Regional operations** from City command or the Geoscape. A nearby
+town needs help at its transit depot. The council supplies transport and the request stays
+open until you dispatch a team. The trip takes several hours. Leave enough people at
+headquarters to respond to home city calls.
+
+Evacuate at least one civilian to earn a basing agreement. If you fail, try again the next
+day. The town has its own activity estimates. Evacuation saves lives without clearing aliens.
+Further requests arrive five days after each success. Town trust starts at zero and
+tracks rescues, civilian losses and responses separately. Older campaigns keep their
+existing city trust. Town volunteers join headquarters until a regional base is open,
+then join that base. The town's name and location are stored in your save.
+
+You can spend $600,000 to establish a second base there. Use Staff & research to transfer
+people or select the new base when hiring. Transfers take the full road journey in
+either direction. Travellers cannot work or deploy until they arrive. Bed promises
+require an available bed at the recruit's own base. Both bases share money and supplies. A local
+team reaches the depot in 30 minutes and earns $75,000 for each successful response.
+The town is fictional and uses the starting city's political bloc. Other sites remain closed.
 
 ## Status
 
@@ -234,7 +255,7 @@ Walk onto stairs (8 TU a storey) or a lift (6 TU) and on to the floor you want; 
 turns red when one of them is in view up or down there.
 
 In the base view: drag to turn, scroll or pinch to zoom, `[`/`]` or Page Up/Down to change level,
-`R` rotates, `X` demolishes, `Esc` goes back to inspecting. On touch screens, tap once to preview
+`R` rotates, `X` selects demolition, left-click confirms and right-click or `Esc` returns to inspection. On touch screens, tap once to preview
 a spot and again to build.
 
 ## Layout

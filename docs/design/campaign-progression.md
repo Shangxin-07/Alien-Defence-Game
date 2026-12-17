@@ -467,7 +467,7 @@ A handful of neighbours shelter behind a shop. They repair a car, keep a clinic 
 rescue the same dispatcher's colleagues during a blackout. The city is still the entire game.
 The dispatcher begins sending reports to the group because it reliably turns up.
 
-After several districts regain essential services, officials offer a regular supply contract.
+When local trust reaches Proven (40), officials offer a regular supply contract.
 A request from a nearby town is the first objective outside the city. Later, a second base
 extends the group's reach to the coast. Across the water a country remains grey despite rumours.
 
@@ -527,8 +527,9 @@ not hard locks on entire research families. An early capture should still matter
    Infestations raise the stakes of winning or leaving. Recovering a command relay weakens
    local opposition without granting full clearance.
 2. **Expand from the funded city.** Recognition opens Geoscape surveys, fixed-price supply
-   purchases and hiring by role. Next, connect the home base to a nearby domestic request
-   and a second base. Check that one sponsor can
+   purchases and hiring by role. The first regional route now leads to a fictional town in the starting bloc.
+   Rescuing civilians earns an agreement for a second base. Local teams respond faster
+   and earn a successful response grant. Stores remain shared. Check that one sponsor can
    sustain one ordinary base without making expansion free.
 3. **Add the political map and one foreign agreement.** The current [map generator](../../scripts/build-geo.mjs)
    merges country geometry into blocs. Preserve country identifiers and outlines before merging.

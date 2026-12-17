@@ -89,7 +89,7 @@ export function staffPanel(ui: Ui): PanelSpec {
       const [baseSel, sel] = li.querySelectorAll("select");
       baseSel.disabled = sel.disabled = !!p.away;
       baseSel.hidden = campaign.bases.length < 2;
-      for (const b of campaign.bases) baseSel.add(new Option(b.name, String(b.id)));
+      for (const b of campaign.bases) baseSel.add(new Option(b.name + (campaign.town && b.id !== p.base ? ` · ${campaign.regionalETA(campaign.bases[0].id)} h transfer` : ""), String(b.id)));
       if (p.base !== null) baseSel.value = String(p.base);
       baseSel.addEventListener("change", () => {
         campaign.transfer(p.id, Number(baseSel.value));

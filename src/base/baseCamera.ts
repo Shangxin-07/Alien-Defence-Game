@@ -1,3 +1,4 @@
+import { Gestures } from "../gestures";
 import { MathUtils, PerspectiveCamera } from "three";
 
 const MIN_DISTANCE = 6;
@@ -16,23 +17,26 @@ export class BaseCamera {
   targetDistance = 13;
   /** Height of the level being looked at; the view glides between levels. */
   targetY = 0;
+  onCancel = () => {};
   onClick: (e: PointerEvent) => void = () => {};
 
   private y = 0;
-  private readonly pointers = new Map<number, { x: number; y: number }>();
-  private dragMoved = 0;
-  private pinch: { span: number; distance: number } | null = null;
+  private readonly gestures: Gestures;
 
-  constructor(private readonly camera: PerspectiveCamera, private readonly el: HTMLElement) {
-    el.addEventListener("pointerdown", this.down);
-    el.addEventListener("pointermove", this.move);
-    el.addEventListener("pointerup", this.up);
-    el.addEventListener("pointercancel", this.up);
-    el.addEventListener("wheel", this.wheel, { passive: false });
+  constructor(private readonly camera: PerspectiveCamera, el: HTMLElement) {
+    this.gestures = new Gestures(el, {
+      click: e => this.onClick(e),
+      zoom: factor => this.zoomBy(factor),
+      secondary: () => this.onCancel(),
+      drag: (dx, dy) => {
+        this.yaw -= dx * .35;
+        this.pitch = MathUtils.clamp(this.pitch + dy * .25, MIN_PITCH, MAX_PITCH);
+      },
+    });
   }
 
   get isDragging(): boolean {
-    return this.pointers.size > 0 && this.dragMoved >= 6;
+    return this.gestures.dragging;
   }
 
   zoomBy(factor: number): void {
@@ -56,49 +60,4 @@ export class BaseCamera {
     );
     this.camera.lookAt(0, this.y, 0);
   }
-
-  private down = (e: PointerEvent) => {
-    this.el.setPointerCapture(e.pointerId);
-    this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    this.dragMoved = 0;
-    if (this.pointers.size === 2) {
-      const [a, b] = [...this.pointers.values()];
-      this.pinch = { span: Math.hypot(a.x - b.x, a.y - b.y), distance: this.targetDistance };
-    }
-  };
-
-  private move = (e: PointerEvent) => {
-    const p = this.pointers.get(e.pointerId);
-    if (!p) return;
-    const dx = e.clientX - p.x;
-    const dy = e.clientY - p.y;
-    p.x = e.clientX;
-    p.y = e.clientY;
-    if (this.pointers.size === 2 && this.pinch) {
-      const [a, b] = [...this.pointers.values()];
-      const span = Math.hypot(a.x - b.x, a.y - b.y);
-      this.targetDistance = MathUtils.clamp(this.pinch.distance * (this.pinch.span / Math.max(1, span)), MIN_DISTANCE, MAX_DISTANCE);
-      this.dragMoved += 99;
-      return;
-    }
-    this.dragMoved += Math.abs(dx) + Math.abs(dy);
-    if (this.dragMoved < 6) return;
-    this.el.classList.add("dragging");
-    this.yaw -= dx * 0.35;
-    this.pitch = MathUtils.clamp(this.pitch + dy * 0.25, MIN_PITCH, MAX_PITCH);
-  };
-
-  private up = (e: PointerEvent) => {
-    if (!this.pointers.delete(e.pointerId)) return;
-    if (this.pointers.size < 2) this.pinch = null;
-    if (this.pointers.size === 0) {
-      this.el.classList.remove("dragging");
-      if (this.dragMoved < 6 && e.type === "pointerup") this.onClick(e);
-    }
-  };
-
-  private wheel = (e: WheelEvent) => {
-    e.preventDefault();
-    this.zoomBy(Math.exp(e.deltaY * 0.0012));
-  };
 }

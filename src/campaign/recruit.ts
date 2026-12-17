@@ -13,6 +13,7 @@ import { Attributes, CIVILIAN, FIGHTER, Profile, Skills, Template, buildRate, de
 export type Fulfillment = "food" | "medicine" | "family" | "revenge" | "bed" | "none";
 
 export interface Candidate {
+  regional?: boolean;
   rescued?: boolean;
   hired?: boolean;
   id: number;
@@ -76,7 +77,7 @@ export const WANT_TEXT: Record<Fulfillment, (amount: number) => string> = {
   medicine: (n) => `${n} medicine for a sick parent, within ${MEDICINE_DAYS} days`,
   family: (n) => `room for ${n === 1 ? "their partner" : `their family of ${n}`}: ${n} more mouth${n === 1 ? "" : "s"} to feed, every day`,
   revenge: () => `to see an alien dead or caught within ${LONG_PROMISE_DAYS} days`,
-  bed: () => `a real bed: living quarters working in a base within ${LONG_PROMISE_DAYS} days`,
+  bed: () => `a real bed: space in living quarters at their base within ${LONG_PROMISE_DAYS} days`,
   none: () => "nothing. They're just hungry",
 };
 

@@ -1,3 +1,4 @@
+import { Gestures } from "../gestures";
 import { MathUtils, PerspectiveCamera } from "three";
 import { latLonToVector } from "./geo";
 
@@ -23,23 +24,35 @@ export class OrbitView {
   private focus: { lat: number; lon: number } | null = null;
   private vLat = 0;
   private vLon = 0;
-  private readonly pointers = new Map<number, { x: number; y: number; t: number }>();
-  private dragMoved = 0;
-  private pinch: { span: number; distance: number } | null = null;
+  private readonly gestures: Gestures;
   private idleSince = performance.now();
   private readonly reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   constructor(private readonly camera: PerspectiveCamera, private readonly el: HTMLElement) {
-    el.addEventListener("pointerdown", this.down);
-    el.addEventListener("pointermove", this.move);
-    el.addEventListener("pointerup", this.up);
-    el.addEventListener("pointercancel", this.up);
-    el.addEventListener("wheel", this.wheel, { passive: false });
+    this.gestures = new Gestures(el, {
+      click: e => this.onClick(e),
+      zoom: factor => this.zoomBy(factor),
+      immediate: true,
+      start: () => {
+        this.vLat = this.vLon = 0;
+        this.focus = null;
+        el.classList.add("dragging");
+      },
+      end: () => this.touch(),
+      drag: (dx, dy, dt) => {
+        const k = this.degPerPixel();
+        this.lon -= dx * k;
+        this.lat = MathUtils.clamp(this.lat + dy * k, -MAX_LAT, MAX_LAT);
+        this.vLon = -dx * k / dt * 16;
+        this.vLat = dy * k / dt * 16;
+        this.touch();
+      },
+    });
     window.addEventListener("keydown", this.key);
   }
 
   get isDragging(): boolean {
-    return this.pointers.size > 0;
+    return this.gestures.active;
   }
 
   zoomBy(factor: number): void {
@@ -64,7 +77,7 @@ export class OrbitView {
       if (Math.abs(dLon) < 0.05 && Math.abs(this.focus.lat - this.lat) < 0.05) this.focus = null;
       this.touch();
     }
-    if (!this.pointers.size) {
+    if (!this.gestures.active) {
       this.lon += this.vLon * dt * 57.6;
       this.lat = MathUtils.clamp(this.lat + this.vLat * dt * 57.6, -MAX_LAT, MAX_LAT);
       const decay = Math.pow(0.04, dt);
@@ -87,60 +100,6 @@ export class OrbitView {
   private degPerPixel() {
     return ((this.distance - 1) * 38) / this.el.clientHeight + 0.01;
   }
-
-  private down = (e: PointerEvent) => {
-    this.el.setPointerCapture(e.pointerId);
-    this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, t: performance.now() });
-    this.dragMoved = 0;
-    this.vLat = this.vLon = 0;
-    this.focus = null;
-    if (this.pointers.size === 2) {
-      const [a, b] = [...this.pointers.values()];
-      this.pinch = { span: Math.hypot(a.x - b.x, a.y - b.y), distance: this.targetDistance };
-    }
-    this.el.classList.add("dragging");
-  };
-
-  private move = (e: PointerEvent) => {
-    const p = this.pointers.get(e.pointerId);
-    if (!p) return;
-    const dx = e.clientX - p.x;
-    const dy = e.clientY - p.y;
-    const now = performance.now();
-    const dt = Math.max(1, now - p.t);
-    p.x = e.clientX;
-    p.y = e.clientY;
-    p.t = now;
-    if (this.pointers.size === 2 && this.pinch) {
-      const [a, b] = [...this.pointers.values()];
-      const span = Math.hypot(a.x - b.x, a.y - b.y);
-      this.targetDistance = MathUtils.clamp(this.pinch.distance * (this.pinch.span / span), MIN_DISTANCE, MAX_DISTANCE);
-      this.dragMoved += 99;
-      return;
-    }
-    this.dragMoved += Math.abs(dx) + Math.abs(dy);
-    const k = this.degPerPixel();
-    this.lon -= dx * k;
-    this.lat = MathUtils.clamp(this.lat + dy * k, -MAX_LAT, MAX_LAT);
-    this.vLon = ((-dx * k) / dt) * 16;
-    this.vLat = ((dy * k) / dt) * 16;
-    this.touch();
-  };
-
-  private up = (e: PointerEvent) => {
-    if (!this.pointers.delete(e.pointerId)) return;
-    if (this.pointers.size < 2) this.pinch = null;
-    if (this.pointers.size === 0) {
-      this.el.classList.remove("dragging");
-      if (this.dragMoved < 6 && e.type === "pointerup") this.onClick(e);
-      this.touch();
-    }
-  };
-
-  private wheel = (e: WheelEvent) => {
-    e.preventDefault();
-    this.zoomBy(Math.exp(e.deltaY * 0.0012));
-  };
 
   private key = (e: KeyboardEvent) => {
     if (!this.enabled) return;

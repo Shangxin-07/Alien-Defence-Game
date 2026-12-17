@@ -1,8 +1,15 @@
+import { dailySimulation, DAY_MS, GRANT, GRANT_DAYS } from "./dailySimulation";
+import { harvest, buyCost, haggler, sellScrap } from "./economy";
+import { transfer, keepPromises, hire } from "./personnel";
+import { checkRun, startRun, dispatch } from "./dispatch";
+import { regionalResult } from "./regionalOperations";
+import { resolveMission } from "./missionResolution";
+import { LOCAL_HOURS, newRegion, regionalHours, regionalTown } from "./region";
 import { AID, AID_TYPES, Aid, DONATION_DAYS, newCommunity, PROJECT_DAYS, PROJECT_TRUST, PROJECTS as COMMUNITY_PROJECTS } from "./community";
-import { fixedSite, missionFor } from "../missions";
-import { CALM_DAYS, newRecovery, recoveryDay, REPAIR_COST, SERVICES } from "./recovery";
-import { AREAS, ThreatState, activityDay, areaOf, assess, createThreat, incident, incidentArea, observe as observeArea } from "./threat";
-import { RECOGNITION_TRUST, MissionImpact, NEGLECT, TrustEntry, WALK_IN_TRUST, missionTrust, signed, standing } from "./trust";
+import { fixedSite } from "../missions";
+import { CALM_DAYS, newRecovery, REPAIR_COST, SERVICES } from "./recovery";
+import { AREAS, ThreatState, areaOf, assess, createThreat, incident, observe as observeArea } from "./threat";
+import { RECOGNITION_TRUST, MissionImpact, NEGLECT, TrustEntry, missionTrust, signed, standing } from "./trust";
 import { dailyCare } from "./care";
 import { advanceTravel } from "./travel";
 import { genderFor } from "../tactical/gender";
@@ -15,19 +22,10 @@ import { BaseLayout, Builder, Item, Site } from "../base/layout";
 import { CITIES, City, nearestCity } from "../geoscape/cities";
 import { CAMPAIGN_START } from "../geoscape/clock";
 import { LatLon, distanceKm } from "../geoscape/geo";
-import {
-  BROKEN_PENALTY, CANDIDATE_CHANCE, Candidate, DRIFTER_CHANCE, DRIFTER_LOYALTY, FAMILY_HUNGER_PENALTY, KEPT_BONUS, LEAVE_BELOW, LONG_PROMISE_DAYS,
-  HIRE_COST, HIRE_ROLES, MEDICINE_DAYS, Pledge, RECRUIT_LOYALTY, STEAL_BELOW, rollCandidate, rollDrifter,
-} from "./recruit";
-import {
-  MAX_RECRUITERS, MAX_SEARCHERS, DESERT_AFTER, DESERT_CHANCE, MAX_RUN_DAYS, MAX_TEAM, Material, Place, RATION, Run, SEARCH_CHANCE, SCRAP_SALE, SURVIVAL, Survival,
-  MARKET_PRICE, MARKET_EASE, MARKET_RISE, START_SUPPLIES, SiteId, Supplies, Traded, addSupplies, isEmpty, marketCost, placeless, rollPlace, runWhere, startPlaces, dayLoot, dayRisk, describeSupplies, emptySupplies,
-} from "./scavenge";
+import { CANDIDATE_CHANCE, Candidate, DRIFTER_CHANCE, DRIFTER_LOYALTY, FAMILY_HUNGER_PENALTY, LEAVE_BELOW, LONG_PROMISE_DAYS, MEDICINE_DAYS, Pledge, RECRUIT_LOYALTY, STEAL_BELOW, rollCandidate, rollDrifter } from "./recruit";
+import { MAX_RECRUITERS, MAX_SEARCHERS, DESERT_AFTER, DESERT_CHANCE, Material, Place, RATION, Run, SEARCH_CHANCE, SURVIVAL, Survival, MARKET_RISE, START_SUPPLIES, SiteId, Supplies, Traded, addSupplies, isEmpty, rollPlace, runWhere, startPlaces, dayLoot, dayRisk, describeSupplies, emptySupplies } from "./scavenge";
 import { ROOMS } from "../base/rooms";
-import {
-  CALL_CHANCE, CAR_SCRAP, CAR_SEATS, CAR_WORK, Call, HOUR_MS, TRAIL_HOURS, MAX_MECHANICS, SIGHTING_LOYALTY, SIGHTING_SCRAP, Travel, Vehicle,
-  carName, rollCall, travelHours, tripFuel,
-} from "./sightings";
+import { CAR_SCRAP, CAR_SEATS, CAR_WORK, Call, HOUR_MS, TRAIL_HOURS, MAX_MECHANICS, SIGHTING_LOYALTY, SIGHTING_SCRAP, Travel, Vehicle, carName, travelHours, tripFuel } from "./sightings";
 import { Job, LAB_BONUS, LIAISON, Person, buildSkill, fitToWork, profileOf, settle, workPace } from "./staff";
 import { Lab, PROJECTS, Project, ResearchState, VENTS, blocker, project } from "./tech";
 import { Habits, adaptNews, learn, noHabits, observe } from "../tactical/adapt";
@@ -36,21 +34,17 @@ import type { Outcome, Tally } from "../tactical/battle";
 import { hashText, RandomStream } from "../tactical/random";
 import { SavedCampaign, restore, toSave } from "./save";
 import { Departed, ServiceRecord, newRecord } from "./record";
-import { askShare, findShare, lookout, priceShare, recruitOdds, riskShare, talk } from "../tactical/attributes";
+import { askShare, findShare, lookout, recruitOdds, riskShare } from "../tactical/attributes";
 import { PERKS, PerkId } from "../tactical/perks";
 import { learnedPoints, perksEarned, rollOffer } from "./perks";
 import { CAR_FIXED, Change, DAY_PRACTICE, HAGGLED, MET, NURSED, PLACE_FOUND, Practice, RECRUITED, RUN_DAY, describeChanges, fightPractice, grow, growthDice, rollCeiling, scars } from "./growth";
 import { Deeds, addDeeds } from "../tactical/deeds";
 
-export const DAY_MS = 86_400_000;
+export { DAY_MS, GRANT, GRANT_DAYS } from "./dailySimulation";
 /** Nobody is paying you yet: the opening is built by hand. */
 export const START_FUNDS = 0;
 export { WALK_IN_TRUST } from "./trust";
-/** Until governments take notice, the council sends what it can scrape together, once a month. */
-export const GRANT = 1_000_000;
-export const GRANT_DAYS = 30;
-/** Days a hydroponic farm has to run before its first crop comes in. */
-export const CROP_DAYS = 12;
+export { CROP_DAYS } from "./economy";
 /** Command can't stretch further than this many bases. */
 export const MAX_BASES = 8;
 /** A site this close to a city centre is inside the city. */
@@ -131,7 +125,6 @@ const AMBUSH_SPOILS: Record<Outcome, { share: number; item?: string }> = {
   wiped: { share: 0 },
 };
 
-
 /** Practice scaled down, for someone working at half pace. */
 const scale = (p: Practice, by: number): Practice => (by === 1 ? p : Object.fromEntries(Object.entries(p).map(([k, v]) => [k, v * by])));
 
@@ -150,6 +143,41 @@ export class Campaign {
   homeCity?: City;
   threat: ThreatState = createThreat(0);
   recovery = newRecovery();
+  region = newRegion(0);
+
+  get town() {
+    if (!this.sponsored || !this.homeCity || !this.bases.length) return undefined;
+    return this.region.town ??= { ...regionalTown(this.homeCity) };
+  }
+
+  get expedition() {
+    return this.runs.find(r => r.call?.regional);
+  }
+
+  regionalETA(base: number) {
+    return base === this.bases[0].id ? regionalHours(this.homeCity!, this.town!) : LOCAL_HOURS;
+  }
+
+  checkExpedition(base: number, team: number[]) {
+    if (!this.town || !this.bases.some(b => b.id === base)) return "Government transport unavailable";
+    if (this.expedition) return "Team already dispatched";
+    if (this.region.nextDay > this.day) return "Next request in " + (this.region.nextDay - this.day) + "d";
+    return this.checkRun("sighting", team, 1, undefined, base);
+  }
+
+  sendExpedition(base: number, team: number[]) {
+    const reason = this.checkExpedition(base, team);
+    if (reason) throw new Error(reason);
+    const town = this.town!;
+    this.observeCalls();
+    const kind = this.region.kind;
+    this.region.attempts++;
+    return dispatch(this, {
+      regional: true, kind, base, id: -this.region.attempts, at: this.time, heard: true,
+      km: Math.round(distanceKm(this.bases.find(b => b.id === base)!, town)),
+      caller: town.name + " council", place: "near the " + town.name + " transit depot",
+    }, team);
+  }
 
   get openServices() {
     return this.recovery.filter(r => r.open).length;
@@ -195,6 +223,7 @@ export class Campaign {
     if (this.homeCity || this.prologue || this.bases.length) throw new Error("Campaign already started");
     this.homeCity = city;
     this.threat = createThreat(hashText(city.name + this.random.state));
+    this.region = newRegion(this.threat.seed);
     this.survival = survival;
     const { food, medicine, ammo } = SURVIVAL[survival];
     Object.assign(this.supplies, { food, medicine, ammo });
@@ -205,9 +234,7 @@ export class Campaign {
   }
 
   sellScrap(n: number) {
-    if (!Number.isSafeInteger(n) || n <= 0 || n > this.supplies.scrap) throw new Error("Invalid scrap sale");
-    this.supplies.scrap -= n;
-    this.funds += n * SCRAP_SALE;
+    return sellScrap(this, n);
   }
 
   /** Null until the prologue has been played or skipped. */
@@ -348,7 +375,7 @@ export class Campaign {
     this.trustLog.unshift({ day: this.day, subject, detail, delta, total: this.trust });
     this.trustLog.length = Math.min(12, this.trustLog.length);
     if (before !== standing(this.trust)) this.news.push("Local standing changed to " + standing(this.trust));
-    if (this.trust < 0) this.candidates.length = 0;
+    if (this.trust < 0) this.withdrawOffers(false);
     this.news.push(`${subject} · ${detail} · Trust ${signed(delta)}`);
   }
 
@@ -376,7 +403,7 @@ export class Campaign {
   }
 
   missedCall(call: Call) {
-    if (this.homeCity) incident(this.threat, areaOf(call), call.kind === "infestation" ? 12 : 7);
+    if (this.homeCity) incident(this.threat, areaOf(call), resolveMission(call.kind).activity);
     const ignored = call.reachable && !call.triaged;
     this.recordTrust(call.caller + " " + call.place, ignored ? "Reachable call unanswered" :
       call.triaged ? "Team committed to another call" : "No team could reach the scene", ignored ? -NEGLECT : 0);
@@ -395,20 +422,30 @@ export class Campaign {
     this.recordTrust(call.caller + " " + call.place, late ? "Dispatched but arrived too late" : "Team attended · Trail already cold", late ? 0 : 1);
   }
 
-  private localSupport(result: MissionImpact, subject: string, call: boolean) {
+  private withdrawOffers(regional: boolean) {
+    for (const c of [...this.candidates]) if (!!c.regional === regional) this.turnAway(c.id);
+  }
+
+  private localSupport(result: MissionImpact, subject: string, call: boolean, regional = false) {
     if (!this.homeCity || result.outcome === "skipped") return;
     const rescued = result.rescued ?? 0;
     const { delta, detail } = missionTrust(result, call);
-    this.recordTrust(subject, detail, delta);
-    this.localAid = "";
-    if (!rescued || this.trust < 0) return;
+    const community = regional ? this.region : this;
+    if (regional) {
+      community.trust += delta;
+      this.news.push(subject + " · " + detail + " · Town trust " + signed(delta));
+      if (community.trust < 0) this.withdrawOffers(true);
+    } else this.recordTrust(subject, detail, delta);
+    community.localAid = "";
+    if (!rescued || community.trust < 0) return;
     let food = 0, cash = 0, volunteers = 0;
     for (let i = 0; i < rescued; i++) {
       const roll = this.rand();
-      if (++this.rescuesSinceVolunteer >= 5 || roll < .2) {
-        this.rescuesSinceVolunteer = 0;
-        const c = rollCandidate(this.ids.candidate++, this.bases[0]?.id ?? this.ids.base, this.day, this.rand);
-        this.candidates.push({ ...c, rescued: true, wants: "none", amount: 0 });
+      if (++community.rescuesSinceVolunteer >= 5 || roll < .2) {
+        community.rescuesSinceVolunteer = 0;
+        const base = regional && this.bases[1] ? this.bases[1] : this.bases[0];
+        const c = rollCandidate(this.ids.candidate++, base?.id ?? this.ids.base, this.day, this.rand);
+        this.candidates.push({ ...c, regional, rescued: true, wants: "none", amount: 0 });
         volunteers++;
       } else if (roll < .6) food += 3;
       else if (roll < .8) cash += 15_000;
@@ -417,8 +454,8 @@ export class Campaign {
     this.funds += cash;
     const gifts = [food && `+${food} food`, cash && `+$${cash / 1000}k`,
       volunteers && `${volunteers} volunteer${volunteers === 1 ? "" : "s"} in Recruitment`].filter(Boolean);
-    this.localAid = gifts.join(" · ");
-    if (this.localAid) this.news.push(this.localAid);
+    community.localAid = gifts.join(" · ");
+    if (community.localAid) this.news.push(community.localAid);
   }
 
   /** Records the prologue. A replay never throws away a better result. */
@@ -542,14 +579,8 @@ export class Campaign {
     return run;
   }
 
-  hire(role: string): Person {
-    if (!this.sponsored || !this.bases.length) throw new Error("Government backing required");
-    if (!HIRE_ROLES.includes(role)) throw new Error("Unknown trade");
-    if (this.funds < HIRE_COST) throw new Error("Not enough funds");
-    const c = rollCandidate(this.ids.candidate++, this.bases[0].id, this.day, this.rand, role);
-    this.candidates.push({ ...c, wants: "none", amount: 0, hired: true });
-    this.funds -= HIRE_COST;
-    return this.accept(c.id);
+  hire(role: string, baseId = this.bases[0]?.id): Person {
+    return hire(this, role, baseId);
   }
 
   /** Why this candidate can't be taken on, or null. */
@@ -592,33 +623,6 @@ export class Campaign {
   turnAway(id: number): void {
     const i = this.candidates.findIndex((x) => x.id === id);
     if (i >= 0) this.candidates.splice(i, 1);
-  }
-
-  /** Checks promises: kept ones earn loyalty, broken ones cost it. */
-  private keepPromises(day: number) {
-    for (const pl of [...this.pledges]) {
-      const p = this.person(pl.person);
-      if (!p) {
-        this.pledges.splice(this.pledges.indexOf(pl), 1);
-        continue;
-      }
-      let kept = false;
-      if (pl.wants === "medicine" && this.supplies.medicine >= pl.amount) {
-        this.supplies.medicine -= pl.amount;
-        kept = true;
-      } else if (pl.wants === "revenge") kept = this.kills > (pl.kills ?? 0);
-      else if (pl.wants === "bed") kept = this.bases.some((b) => b.layout.stats().capacity.crew > 0);
-      if (kept) {
-        p.loyalty = Math.min(100, (p.loyalty ?? 100) + KEPT_BONUS);
-        this.rec(p).kept++;
-        this.news.push(`Promise kept to ${p.name}`);
-      } else if (day > pl.due) {
-        p.loyalty = Math.max(0, (p.loyalty ?? 100) - BROKEN_PENALTY);
-        this.rec(p).broken++;
-        this.news.push(`Promise broken: ${p.name} was told ${pl.wants === "medicine" ? "there'd be medicine" : pl.wants === "bed" ? "there'd be a bed" : "they'd get their revenge"}`);
-      } else continue;
-      this.pledges.splice(this.pledges.indexOf(pl), 1);
-    }
   }
 
   /** People whose loyalty has run out leave, and the bitterest take food with them. Never the last one. */
@@ -722,21 +726,7 @@ export class Campaign {
     const call = this.calls.find((c) => c.id === callId)!;
     this.observeCalls();
     this.calls.splice(this.calls.indexOf(call), 1);
-    const run = this.startRun("sighting", team, 1);
-    run.call = call;
-    if (this.homeCity) run.area = areaOf(call);
-    for (const id of team) this.rec(this.person(id)!).calls++;
-    run.where = call.place;
-    run.by = by;
-    run.arrive = this.time + travelHours(call.km, by) * HOUR_MS;
-    if (by === "car") {
-      const car = this.freeCar!;
-      car.away = run.id;
-      run.vehicle = car.id;
-      this.supplies.fuel -= tripFuel(call.km);
-    }
-    for (const other of this.openCalls) if (other.reachable && !this.canReach(other)) other.triaged = true;
-    return run;
+    return dispatch(this, call, team, by);
   }
 
   /** Days for this team to get a car running. */
@@ -764,16 +754,12 @@ export class Campaign {
 
   /** What the next lot of `n` costs on the black market. */
   buyCost(kind: Traded, n: number): number {
-    if (this.sponsored) return MARKET_PRICE[kind] * n / 2;
-    const by = this.haggler();
-    return Math.round((marketCost(kind, n, this.market[kind]) * (by ? priceShare(profileOf(by)) : 1)) / 1000) * 1000;
+    return buyCost(this, kind, n);
   }
 
   /** Whoever at home is best at talking a price down: they do the dealing. */
   haggler(): Person | null {
-    let best: Person | null = null;
-    for (const p of this.staff) if (!p.away && p.attributes && (!best || talk(profileOf(p)) > talk(profileOf(best)))) best = p;
-    return best;
+    return haggler(this);
   }
 
   checkBuy(kind: Traded, n: number): string | null {
@@ -792,23 +778,9 @@ export class Campaign {
     this.market[kind] *= MARKET_RISE ** n;
   }
 
-  /** Farms that have run long enough bring in food; ones that stop running just wait. */
-  private harvest() {
-    for (const base of this.bases) {
-      for (const it of base.layout.items.values()) {
-        const food = ROOMS[it.type].provides.food;
-        if (!food || base.layout.status(it.uid) !== "online") continue;
-        const key = `${base.id}:${it.uid}`;
-        const days = (this.crops[key] = (this.crops[key] ?? 0) + 1);
-        if (days === CROP_DAYS) this.news.push(`First crop in at ${base.name}`);
-        if (days >= CROP_DAYS) this.supplies.food += food;
-      }
-    }
-  }
-
   /** Who's free to go out: at a base, not already out, and not too hurt. */
-  canScavenge(p: Person): boolean {
-    return p.base !== null && !p.away && fitToWork(p);
+  canScavenge(p: Person, base = this.homeCity ? this.bases[0]?.id : undefined): boolean {
+    return (base === undefined || p.base === base) && p.base !== null && !p.away && fitToWork(p);
   }
 
   /** A known place by id; for a kind of place, the first known one of that kind. */
@@ -820,26 +792,8 @@ export class Campaign {
    * Why this run can't go, or null if it can. `where` is a known place by id (or the first of a
    * kind), or a placeless kind of run: recruiting, searching, a call or the garage.
    */
-  checkRun(where: number | SiteId, team: number[], days: number, area?: number): string | null {
-    if (where === "community") {
-      if (area === undefined || !this.communityReady(area)) return "Choose a safe neighbourhood";
-      if (this.project) return "Community work underway";
-      if (this.day < this.community.nextProject) return "Next project in " + (this.community.nextProject - this.day) + "d";
-      if (team.length !== 1 || days !== 1) return "Choose one worker for one day";
-    }
-    if (!this.bases.length) return "You need a base to go out from";
-    if (this.homeCity && where === "streets") return "Rescue civilians to find volunteers";
-    if (!placeless(where) && !this.findPlace(where)) return "Nobody knows a place like that any more";
-    if (!team.length) return "Pick who goes";
-    if (team.length > MAX_TEAM) return `No more than ${MAX_TEAM} on a run`;
-    if (!Number.isInteger(days) || days < 1 || days > MAX_RUN_DAYS) return `Runs last 1 to ${MAX_RUN_DAYS} days`;
-    for (const id of team) {
-      const p = this.staff.find((x) => x.id === id);
-      if (!p || !this.canScavenge(p)) return `${p?.name ?? "Someone"} can't go`;
-      const clash = dutyClash(p, dutyOf(this.findPlace(where)?.kind ?? (where as SiteId)));
-      if (clash?.locked) return clash.text;
-    }
-    return null;
+  checkRun(where: number | SiteId, team: number[], days: number, area?: number, base?: number): string | null {
+    return checkRun(this, where, team, days, area, base);
   }
 
   /** Warnings for sending this team on this kind of run: people meant for something else. Locks are refused by `checkRun`. */
@@ -884,27 +838,8 @@ export class Campaign {
   }
 
   /** Sends people out. They stop their other work until they're back. */
-  startRun(where: number | SiteId, team: number[], days: number, area?: number): Run {
-    const reason = this.checkRun(where, team, days, area);
-    if (reason) throw new Error(reason);
-    // Everyone takes what they asked for before they go.
-    this.quartermaster();
-    const place = placeless(where) ? undefined : this.findPlace(where)!;
-    const site = place?.kind ?? (where as SiteId);
-    const run: Run = { id: this.ids.run++, site, team: [...new Set(team)], daysLeft: days, loot: emptySupplies() };
-    if (place) {
-      run.place = place.id;
-      run.where = place.name;
-    }
-    if (site === "community" && area !== undefined) {
-      run.area = area;
-      run.where = AREAS[area] + " · Community service";
-    }
-    if (place && this.homeCity) run.area = areaOf(place);
-    for (const id of run.team) this.person(id)!.away = run.id;
-    this.runs.push(run);
-    for (const base of this.bases) base.layout.setCrew(this.builders(base.id));
-    return run;
+  startRun(where: number | SiteId, team: number[], days: number, area?: number, base?: number): Run {
+    return startRun(this, where, team, days, area, base);
   }
 
   /** The fight is over: the dead stay behind, the living come home with whatever they kept. */
@@ -913,9 +848,7 @@ export class Campaign {
     if (!run) throw new Error("No fight to resolve");
     const alive = new Map(result.people.map((p) => [p.id, p]));
     const dead = run.team.filter((id) => !alive.has(id)).map((id) => this.person(id)!);
-    const won = result.outcome === "captured" || result.outcome === "killed";
-    const evac = run.call?.kind === "evacuation";
-    const relay = run.call?.kind === "raid" && result.commanderDown && result.outcome === "fled" && alive.size > 0;
+    const { won, evac, relay, activity } = resolveMission(run.call?.kind, result);
     if (relay) {
       this.supplies.cells++;
       this.news.push("Command relay recovered · +1 power cell · Remaining aliens still active");
@@ -965,14 +898,13 @@ export class Campaign {
     }
     if (dead.length) this.news.push(`Lost on the run: ${dead.map((p) => p.name).join(", ")}`);
     if (this.homeCity && run.area !== undefined) {
-      const infestation = run.call?.kind === "infestation";
-      const change = evac ? 0 : relay ? -12 : won ? (infestation ? -35 : -22) : infestation ? 12 : 7;
-      incident(this.threat, run.area, change);
+      incident(this.threat, run.area, activity);
       if (run.call) this.investigate(run.call);
       if (won) this.recovery[run.area].contacted = true;
       observeArea(this.threat, run.area, "Battle", this.day, this.trust);
     }
-    this.localSupport(result, run.call ? run.call.caller + " " + run.call.place : runWhere(run), !!run.call);
+    regionalResult(this, run, result);
+    this.localSupport(result, run.call ? run.call.caller + " " + run.call.place : runWhere(run), !!run.call, !!run.call?.regional);
     this.endRun(run, spoils.share);
     this.backfill();
   }
@@ -1015,8 +947,9 @@ export class Campaign {
   fleeAmbush(): void {
     const run = this.ambush;
     if (!run) throw new Error("No fight to run from");
+    regionalResult(this, run);
     if (run.call?.kind === "evacuation") {
-      this.recordTrust(run.call.caller + " " + run.call.place, "Left before boarding", 0);
+      if (!run.call.regional) this.recordTrust(run.call.caller + " " + run.call.place, "Left before boarding", 0);
       this.endRun(run, 0);
       return;
     }
@@ -1025,8 +958,8 @@ export class Campaign {
       this.rec(p).ranFrom++;
       if (this.rand() < 0.4) p.health = Math.max(1, p.health - Math.ceil(p.stats.health * (0.2 + this.rand() * 0.2)));
     }
-    if (this.homeCity && run.area !== undefined) incident(this.threat, run.area, run.call?.kind === "infestation" ? 12 : 7);
-    if (run.call) this.recordTrust(run.call.caller + " " + run.call.place, "Withdrew before engaging", 0);
+    if (this.homeCity && run.area !== undefined) incident(this.threat, run.area, resolveMission(run.call?.kind).activity);
+    if (run.call && !run.call.regional) this.recordTrust(run.call.caller + " " + run.call.place, "Withdrew before engaging", 0);
     this.endRun(run, 0);
   }
 
@@ -1115,6 +1048,15 @@ export class Campaign {
 
   /** Brings a run home with a share of what it found. */
   private endRun(run: Run, share = 1) {
+    if (run.transferTo !== undefined) {
+      const p = this.person(run.team[0])!;
+      p.base = run.transferTo;
+      delete p.away;
+      this.runs.splice(this.runs.indexOf(run), 1);
+      this.news.push(p.name + " arrived at " + run.where);
+      this.quartermaster();
+      return;
+    }
     const kept = emptySupplies();
     addSupplies(kept, run.loot, share);
     // Arms are sorted onto the armoury shelves.
@@ -1198,7 +1140,7 @@ export class Campaign {
   /** One day of a run: finds, or trouble. */
   private runDay(run: Run) {
     // Answering a call runs by the hour, not the day; see `travel`.
-    if (run.call) return;
+    if (run.call || run.transferTo !== undefined) return;
     if (run.site === "community") {
       for (const id of run.team) this.rec(this.person(id)!).daysOut++;
       return;
@@ -1350,11 +1292,9 @@ export class Campaign {
       .map((p) => ({ id: p.id, skill: buildSkill(p) * workPace(p) }));
   }
 
-  /** Moves someone to another base. They start work there the next day. */
+  /** Transfers take staff off duty until they reach the destination. */
   transfer(personId: number, baseId: number): void {
-    const p = this.staff.find((x) => x.id === personId);
-    if (!p || !this.bases.some((b) => b.id === baseId)) throw new Error("No such person or base");
-    p.base = baseId;
+    return transfer(this, personId, baseId);
   }
 
   /** Days until the council's next grant. */
@@ -1455,7 +1395,7 @@ export class Campaign {
     }
     this.eat();
     dailyCare(this.staff, this.supplies, (nurse, p) => this.improve(nurse, NURSED, `nursed:${p.id}`));
-    this.keepPromises(day);
+    keepPromises(this, day);
     this.disloyal();
     for (let i = this.candidates.length - 1; i >= 0; i--) if (this.candidates[i].until < day) this.candidates.splice(i, 1);
     for (const run of [...this.runs]) if (!run.ambush) this.runDay(run);
@@ -1486,35 +1426,8 @@ export class Campaign {
       for (const item of base.layout.workDay()) done.push({ base, item });
     }
     const beforeProduction = { food: this.supplies.food, medicine: this.supplies.medicine };
-    this.harvest();
-    if (this.homeCity && this.bases.length && this.trust >= WALK_IN_TRUST && day % 7 === 0 && this.rand() < (this.trust >= RECOGNITION_TRUST ? .6 : .35)) {
-      const visitor = rollCandidate(this.ids.candidate++, this.bases[0].id, day, this.rand);
-      this.candidates.push(visitor);
-      this.news.push(`${visitor.name} heard about your work and wants to join. Check Recruitment.`);
-    }
-    if (this.homeCity && this.bases.length) {
-      activityDay(this.threat, day, this.trust);
-      this.recovery.forEach((r, area) => {
-        if (!this.runs.some(run => run.area === area && run.ambush))
-          recoveryDay(area, r, this.threat.areas[area].activity, this.supplies, this.news);
-      });
-      this.communityDay(opening, beforeProduction);
-    }
-    if (this.bases.length && this.rand() < CALL_CHANCE) {
-      const base = this.bases[Math.floor(this.rand() * this.bases.length)];
-      const call = rollCall(this.ids.call++, base.id, this.time + this.rand() * DAY_MS, this.rand);
-      if (this.homeCity) {
-        call.area = incidentArea(this.threat, call.id);
-        call.kind = missionFor(this.threat.seed, call.id);
-      }
-      this.calls.push(call);
-    }
-    for (const k of Object.keys(this.market) as Traded[]) this.market[k] = 1 + (this.market[k] - 1) * MARKET_EASE;
-    const sinceGrant = day - (this.recognitionDay ?? 0);
-    if ((!this.homeCity || this.sponsored) && sinceGrant > 0 && sinceGrant % GRANT_DAYS === 0) {
-      this.funds += GRANT;
-      this.news.push(`${this.sponsored ? "Local government" : "The council"} sends $${(GRANT / 1e6).toFixed(1)}M`);
-    }
+    harvest(this);
+    dailySimulation(this, day, () => this.communityDay(opening, beforeProduction));
     return done;
   }
 
@@ -1525,6 +1438,15 @@ export class Campaign {
 
   /** Anywhere near a city counts as that city (even a click that lands in its harbour); otherwise open land. */
   survey(ll: LatLon, land: boolean): Survey {
+    // The negotiated relief site is the only exception to ordinary radar spacing.
+    const town = this.town;
+    if (town && distanceKm(ll, town) <= 12) {
+      const cost = FOUNDING_COST.remote;
+      const reason = this.bases.length > 1 ? "Regional base already established" :
+        !this.region.agreement ? "Complete the regional evacuation to earn a basing agreement" :
+        this.funds < cost ? "Not enough funds" : null;
+      return { site: "remote", cost, reason };
+    }
     const near = nearestCity(ll);
     const site: Site | null = near.km <= CITY_RADIUS_KM ? "city" : land ? "remote" : null;
     const city = site === "city" ? near.city : undefined;
@@ -1545,6 +1467,7 @@ export class Campaign {
   found(ll: LatLon, land: boolean): BaseRecord {
     const s = this.survey(ll, land);
     if (s.reason) throw new Error(s.reason);
+    if (this.town && s.site === "remote") ll = this.town;
     const seed = hashText(s.city?.name ?? `${ll.lat.toFixed(1)},${ll.lon.toFixed(1)}`);
     const layout = BaseLayout.starter(s.site!, seed);
     layout.day = this.day;
@@ -1619,6 +1542,7 @@ export class Campaign {
 
   /** Where a team's fight happens: the city their base hides under, or the nearest one. */
   fightCity(team: number[]): City {
+    if (this.ambush?.call?.regional && this.town) return this.town;
     return cityOf(this.bases.find((b) => b.id === this.person(team[0])?.base) ?? this.bases[0]);
   }
 
