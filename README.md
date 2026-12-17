@@ -7,6 +7,20 @@ tracking contacts, building bases and managing the war) and **tactical combat** 
 See [Campaign progression and country liberation](docs/design/campaign-progression.md) for the
 planned expansion from one city to a global resistance network.
 
+## City recovery
+
+After founding the shelter, open **City recovery** or choose **Recovery** in a neighbourhood's
+threat report. A victory or a quiet one-day patrol establishes contact. Keep activity low for
+three consecutive days, then invest three scrap. Prioritise the kitchen for food, the clinic
+for medicine or the salvage yard for spare parts. The other districts supply fuel, chemicals
+and ammunition. Each service delivers every seven working days. Respond to warnings to keep
+services running. Suspended services reopen for free after three quiet days.
+
+Patrol teams can encounter aliens. Sending a patrol leaves distress calls unanswered unless
+you also dispatch a response team. Evacuating civilians earns trust even if the alien escapes,
+but a withdrawal leaves the streets dangerous. Reopening all six services keeps the campaign
+in the city.
+
 ## Status
 
 The geoscape, base building and the first tactical battle run as one game on one page, with one

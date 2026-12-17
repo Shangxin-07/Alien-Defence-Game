@@ -496,7 +496,13 @@ not hard locks on entire research families. An early capture should still matter
    where sightings occur and whether trouble on a run is an accident or an ambush. Clearing
    an encounter lowers local activity. Ignoring it or leaving an active threat raises it.
    Unknown areas, stale reports and uncertain estimates remain possible at every trust level.
-   The next step is neighbourhood recovery based on sustained changes in actual activity.
+   Each neighbourhood now has a service. A victory or quiet patrol makes contact. Three
+   consecutive days at activity 35 or below allow repairs for three scrap. Working services
+   supply the shelter every seven working days. A day at 55 or above pauses work and warns
+   the player. A second consecutive dangerous day suspends the service. Three quiet days
+   restore it without another payment. Partial work survives closure and reload. The player
+   sees residents' progress and uncertain reports. The thresholds stay internal.
+   The next step is mission variety, starting with overwhelming-force evacuations.
 2. **Complete the city before testing the transition.** Follow the [Phase One implementation order](#phase-one-implementation-order). Build one end-to-end example from a city rescue to recognition,
    funded purchasing, a nearby domestic request and a second base. Check that one sponsor can
    sustain one ordinary base without making expansion free.

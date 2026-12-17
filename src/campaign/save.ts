@@ -1,4 +1,5 @@
 import type { TrustEntry } from "./trust";
+import { CALM_DAYS, DELIVERY_DAYS, Recovery, newRecovery } from "./recovery";
 import { AREAS, ThreatState, areaOf, createThreat } from "./threat";
 import { CITIES } from "../geoscape/cities";
 import { genderFor } from "../tactical/gender";
@@ -45,6 +46,7 @@ export interface SavedCampaign {
   looseClips?: number;
   homeCity?: string;
   threat?: ThreatState;
+  recovery?: Recovery[];
   survival?: Survival;
   localAid?: string;
   trust?: number;
@@ -73,6 +75,7 @@ export function toSave(c: Campaign): SavedCampaign {
     nextId: c.ids.base,
     homeCity: c.homeCity?.name,
     threat: c.threat,
+    recovery: c.recovery,
     survival: c.survival,
     localAid: c.localAid,
     trust: c.trust,
@@ -122,6 +125,14 @@ export function restore(c: Campaign, data: SavedCampaign): void {
   c.localAid = data.localAid ?? "";
   c.survival = data.survival && Object.hasOwn(SURVIVAL, data.survival) ? data.survival : "hard";
   c.homeCity = CITIES.find(city => city.name === data.homeCity);
+  c.recovery = data.recovery ?? newRecovery();
+  if (c.recovery.length !== AREAS.length || c.recovery.some(r =>
+    [r.contacted, r.repaired, r.open, r.warning].some(b => typeof b !== "boolean") ||
+    !Number.isInteger(r.calm) || r.calm < 0 || r.calm > CALM_DAYS ||
+    !Number.isInteger(r.worked) || r.worked < 0 || r.worked >= DELIVERY_DAYS ||
+    !Number.isSafeInteger(r.deliveries) || r.deliveries < 0 ||
+    (!r.contacted && (r.calm || r.repaired)) || (r.open && (!r.repaired || r.calm !== CALM_DAYS)) ||
+    (r.warning && !r.open))) throw new Error("Invalid city recovery");
   c.threat = data.threat ?? createThreat(c.random.state);
   if (!Number.isSafeInteger(c.threat.seed) || c.threat.seed < 0 || c.threat.areas.length !== AREAS.length ||
       c.threat.areas.some(a => !Number.isFinite(a.activity) || a.activity < 0 || a.activity > 100 ||
@@ -146,6 +157,7 @@ export function restore(c: Campaign, data: SavedCampaign): void {
   if (data.calls) c.calls.push(...data.calls);
   if (c.homeCity) {
     for (const r of c.runs) {
+      if (r.patrol && (r.area === undefined || r.site !== "sighting" || r.call)) throw new Error("Invalid patrol");
       if (r.area !== undefined) continue;
       if (r.call) r.area = areaOf(r.call);
       else if (r.place) r.area = areaOf(c.findPlace(r.place) ?? { id: r.place });

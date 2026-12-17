@@ -61,9 +61,11 @@ export function ambushDialog(host: FightHost): { check(): void } {
     const reads = [...readSquad(force.squad, campaign.knowledge(force.race)), ...adaptReads(learned)];
     const intro = run.call
       ? `The team answering the call got there, ${escape(run.call.place)}, and ${many ? "they're" : "it's"} still there.`
+      : run.patrol ? `The ${escape(runWhere(run))} has spotted an alien.`
       : `The run to ${escape(runWhere(run))} has run into an alien, alone and close.`;
     const odds = run.call
       ? `Fight and you might bring home ${many ? "bodies or prisoners" : "a body or a prisoner"}, and what's left of the kit. Pull back and someone may get hurt getting away.`
+      : run.patrol ? "Clear the street to help residents rebuild. Pulling back risks injuries and leaves the alien loose."
       : "Fight it and you might bring home a body or a prisoner as well as the supplies. Run and you drop everything, and someone may get hurt getting away.";
     const city = campaign.fightCity(run.team);
     const light = daylightAt(city, campaign.time);
@@ -99,7 +101,7 @@ export function ambushDialog(host: FightHost): { check(): void } {
     const knowledge = campaign.knowledge(race);
     // The fight is fought in whatever light the globe shows there right now.
     const light = daylightAt(city, campaign.time);
-    const fight = startAmbush(city, seed, team, SITES[run.site].name, sighting, knowledge, campaign.learned[race], light, solarTime(city.lon, campaign.time));
+    const fight = startAmbush(city, seed, team, run.patrol ? runWhere(run) : SITES[run.site].name, sighting, knowledge, campaign.learned[race], light, solarTime(city.lon, campaign.time));
     openCombat({
       cityMode: !!campaign.homeCity,
       prologue: fight,

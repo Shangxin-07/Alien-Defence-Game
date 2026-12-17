@@ -191,6 +191,7 @@ export const dayRisk = (site: SiteId, size: number, watch = 1) => Math.min(0.9, 
 export const cleanChance = (site: SiteId, size: number, days: number, watch = 1) => (1 - dayRisk(site, size, watch)) ** days;
 
 export interface Run {
+  patrol?: boolean;
   area?: number;
   id: number;
   site: SiteId;

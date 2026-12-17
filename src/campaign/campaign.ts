@@ -1,3 +1,4 @@
+import { CALM_DAYS, newRecovery, recoveryDay, REPAIR_COST, SERVICES } from "./recovery";
 import { AREAS, ThreatState, activityDay, areaOf, assess, createThreat, incident, incidentArea, observe as observeArea } from "./threat";
 import { MissionImpact, NEGLECT, TrustEntry, WALK_IN_TRUST, missionTrust, signed, standing } from "./trust";
 import { dailyCare } from "./care";
@@ -146,6 +147,38 @@ export class Campaign {
   /** Set when a new resistance chooses its city. Empty while choosing on the globe. */
   homeCity?: City;
   threat: ThreatState = createThreat(0);
+  recovery = newRecovery();
+
+  get openServices() {
+    return this.recovery.filter(r => r.open).length;
+  }
+
+  restoreService(area: number) {
+    const r = this.recovery[area];
+    if (!this.homeCity || !this.bases.length || !r?.contacted || r.repaired || r.calm < CALM_DAYS)
+      throw new Error("This neighbourhood is not ready for repairs");
+    if (this.supplies.scrap < REPAIR_COST) throw new Error("You need more scrap");
+    this.supplies.scrap -= REPAIR_COST;
+    r.repaired = r.open = true;
+    this.news.push(AREAS[area] + " · " + SERVICES[area].name + " reopened");
+    if (this.openServices === AREAS.length) this.news.push("All six neighbourhoods are supporting the resistance");
+  }
+
+  checkPatrol(area: number, team: number[]) {
+    if (!this.homeCity || !Number.isInteger(area) || !AREAS[area]) return "Choose a neighbourhood";
+    if (this.runs.some(r => r.patrol && r.area === area)) return "Already on patrol here";
+    return this.checkRun("sighting", team, 1);
+  }
+
+  startPatrol(area: number, team: number[]) {
+    const reason = this.checkPatrol(area, team);
+    if (reason) throw new Error(reason);
+    const run = this.startRun("sighting", team, 1);
+    run.patrol = true;
+    run.area = area;
+    run.where = AREAS[area] + " patrol";
+    return run;
+  }
 
   assessment(area: number) {
     return assess(this.threat.areas[area].reports, this.day, this.trust);
@@ -313,6 +346,7 @@ export class Campaign {
     if (!this.prologue) {
       if (this.homeCity && r.outcome !== "skipped") {
         incident(this.threat, 0, prologueWon(r) ? -18 : 5);
+        if (prologueWon(r)) this.recovery[0].contacted = true;
         observeArea(this.threat, 0, "Opening night", this.day, this.trust);
       }
       this.localSupport(r, "Opening night", false);
@@ -814,6 +848,7 @@ export class Campaign {
     if (dead.length) this.news.push(`Lost on the run: ${dead.map((p) => p.name).join(", ")}`);
     if (this.homeCity && run.area !== undefined) {
       incident(this.threat, run.area, won ? -22 : 7);
+      if (won) this.recovery[run.area].contacted = true;
       observeArea(this.threat, run.area, "Battle", this.day, this.trust);
     }
     this.localSupport(result, run.call ? run.call.caller + " " + run.call.place : runWhere(run), !!run.call);
@@ -977,6 +1012,10 @@ export class Campaign {
     this.runs.splice(this.runs.indexOf(run), 1);
     this.quartermaster();
     if (!run.team.length) return;
+    if (run.patrol) {
+      this.news.push("Back from " + runWhere(run));
+      return;
+    }
     if (run.repair) {
       const name = carName(this.ids.vehicle - 1);
       this.vehicles.push({ id: this.ids.vehicle++, name });
@@ -1040,6 +1079,19 @@ export class Campaign {
       if (!p) continue;
       this.rec(p).daysOut++;
       if (!run.recruit && !run.repair) this.improve(p, RUN_DAY, `run:${run.id}`);
+    }
+    if (run.patrol && run.area !== undefined) {
+      const area = run.area;
+      if (this.rand() < .15 + this.threat.areas[area].activity / 160) {
+        run.ambush = true;
+        this.news.push(AREAS[area] + " patrol spotted an alien");
+      } else {
+        incident(this.threat, area, -6);
+        observeArea(this.threat, area, "Patrol", this.day, this.trust);
+        this.recovery[area].contacted = true;
+        this.endRun(run);
+      }
+      return;
     }
     if (this.rand() < dayRisk(run.site, size, this.watch(run.team))) {
       // The existing run odds cover all trouble. More activity shifts accidents towards ambushes.
@@ -1308,7 +1360,13 @@ export class Campaign {
       this.candidates.push(visitor);
       this.news.push(`${visitor.name} heard about your work and wants to join. Check Recruitment.`);
     }
-    if (this.homeCity && this.bases.length) activityDay(this.threat, day, this.trust);
+    if (this.homeCity && this.bases.length) {
+      activityDay(this.threat, day, this.trust);
+      this.recovery.forEach((r, area) => {
+        if (!this.runs.some(run => run.area === area && run.ambush))
+          recoveryDay(area, r, this.threat.areas[area].activity, this.supplies, this.news);
+      });
+    }
     if (this.bases.length && this.rand() < CALL_CHANCE) {
       const base = this.bases[Math.floor(this.rand() * this.bases.length)];
       const call = rollCall(this.ids.call++, base.id, this.time + this.rand() * DAY_MS, this.rand);

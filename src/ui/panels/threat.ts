@@ -3,7 +3,7 @@ import { standing } from "../../campaign/trust";
 import { $, escape } from "../dom";
 import type { PanelSpec, Ui } from "../panel";
 
-export function threatPanel(ui: Ui, scout: (area: number) => void, answer: (id: number) => void): PanelSpec {
+export function threatPanel(ui: Ui, scout: (area: number) => void, answer: (id: number) => void, recover: (area: number) => void): PanelSpec {
   return {
     modal: "threatModal", open: "openThreat", close: "closeThreat",
     summary() {
@@ -39,6 +39,10 @@ export function threatPanel(ui: Ui, scout: (area: number) => void, answer: (id: 
         const button = card.querySelector("button")!;
         button.disabled = scouting;
         button.onclick = () => scout(i);
+        const service = document.createElement("button");
+        service.textContent = "Recovery";
+        service.onclick = () => recover(i);
+        button.after(service);
         if (call) {
           const respond = document.createElement("button");
           respond.textContent = "Sighting";

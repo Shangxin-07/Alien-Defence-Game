@@ -104,10 +104,17 @@ export function renderCity(c: Campaign, city: City, actions: CityActions) {
     tag.className = "risk";
     tag.textContent = (estimate.stale && estimate.age < 10 ? "Stale · " : "") + estimate.label;
     b.append(tag);
+    const service = c.recovery[i];
+    if (service.open) {
+      const light = document.createElement("i");
+      light.className = "serviceLight" + (service.warning ? " warning" : "");
+      light.title = service.warning ? "Service at risk" : "Service open";
+      b.append(light);
+    }
     b.title = place ? "Scavenge · " + describeSupplies(place.stock) : "Search for new sites";
   });
   pin(7, "search", "Scout", "Find new sites", () => actions.scavenge("search"));
   const [call] = c.openCalls;
   if (call) pin(1, "urgent", AREAS[areaOf(call)] + " · Sighting", "Something " + call.place, () => actions.respond(call.id));
-  $("cityStatus").textContent = `${c.places.length} sites · ${c.openCalls.length} open calls · All sites in Scavenging`;
+  $("cityStatus").textContent = `${c.places.length} sites · ${c.openCalls.length} open calls · ${c.openServices}/${AREAS.length} services open`;
 }

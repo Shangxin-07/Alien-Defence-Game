@@ -26,6 +26,7 @@ import { recruitPanel } from "./ui/panels/recruit";
 import { scavengePanel } from "./ui/panels/scavenge";
 import { sightingsPanel } from "./ui/panels/sightings";
 import { staffPanel } from "./ui/panels/staff";
+import { recoveryPanel } from "./ui/panels/recovery";
 import { threatPanel } from "./ui/panels/threat";
 import { trustPanel } from "./ui/panels/trust";
 import { techPanel } from "./ui/panels/tech";
@@ -89,6 +90,7 @@ const host: FightHost = {
 const trust = new Panel(trustPanel(host));
 const sightings = new Panel(sightingsPanel(host));
 const scavenging = new Panel(scavengePanel(host));
+const recovery = new Panel(recoveryPanel(host));
 const threats = new Panel(threatPanel(host, area => {
   threats.hide();
   scavenging.show("search", area);
@@ -96,9 +98,12 @@ const threats = new Panel(threatPanel(host, area => {
 }, id => {
   threats.hide();
   sightings.show(id);
+}, area => {
+  threats.hide();
+  recovery.show(area);
 }));
 const panels = [recruitPanel, armouryPanel, allocationPanel, staffPanel, techPanel].map((make) => new Panel(make(host)));
-panels.push(scavenging, sightings, trust, threats);
+panels.push(scavenging, sightings, trust, threats, recovery);
 for (const button of document.querySelectorAll(".lockedGeo")) {
   button.addEventListener("click", () => toast("You are currently limited to this city."));
 }
@@ -520,7 +525,7 @@ function frame(now: number) {
   const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
   last = now;
   requestAnimationFrame(frame);
-  if (screen.hidden || saves.open || sightings.isOpen || trust.isOpen || threats.isOpen) {
+  if (screen.hidden || saves.open || sightings.isOpen || trust.isOpen || threats.isOpen || recovery.isOpen) {
     if (clock.rate > 5) setRate(5);
     return;
   }

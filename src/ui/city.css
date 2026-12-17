@@ -94,3 +94,28 @@
   #cityPins .risk { font-size: 9px; margin-top: 1px; }
   #cityPins .supply { line-height: 1.1; padding: 4px; }
 }
+
+.cityPin .serviceLight { position: absolute; right: 4px; top: 5px; width: 6px; height: 6px;
+  background: currentColor; color: #6ceac3; border-radius: 50%; box-shadow: 0 0 8px; }
+.cityPin .serviceLight.warning { color: #ff825e; }
+.intelActions { flex-wrap: wrap; }
+#recoveryModal .card { max-width: 860px; }
+#serviceGrid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 7px; }
+#globeScreen #serviceGrid button { --state: #91abba; display: grid; gap: 5px; text-align: left;
+  grid-template-columns: 1fr auto; align-items: baseline; background: #0b1b28; border-left: 3px solid var(--state);
+  padding: 10px; letter-spacing: 0; text-transform: none; color: #deedf5; }
+#globeScreen #serviceGrid .working { --state: #6ceac3; }
+#globeScreen #serviceGrid .reviving { --state: var(--amber); }
+#globeScreen #serviceGrid .danger { --state: #ff825e; }
+#globeScreen #serviceGrid button:is([aria-pressed=true],:hover) { background: #16334a; border-color: #74dcfc; }
+#serviceGrid small { color: var(--state); font: 11px var(--mono); }
+#serviceGrid span { grid-column: 1/-1; color: #abc2ce; font: 12px var(--mono); }
+#serviceDetail { display: grid; gap: 7px; background: #102638; padding: 12px; }
+#serviceProgress { color: var(--amber); font: 13px var(--mono); }
+#recoveryModal .sendrow { flex-wrap: wrap; }
+#recoveryModal button:disabled { opacity: .5; cursor: default; }
+#patrolTeam { max-height: 21vh; overflow-y: auto; }
+@media (max-width: 710px) {
+  #serviceGrid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  #globeScreen #serviceGrid button { grid-template-columns: 1fr; padding: 6px; }
+}
