@@ -2,7 +2,8 @@ import { dist, lvl, Point, samePoint, TacMap } from "./map";
 
 export interface Civilian extends Point {
   injured: boolean;
-  status: "sheltering" | "fleeing" | "guided" | "safe";
+  threatened?: boolean;
+  status: "dead" | "sheltering" | "fleeing" | "guided" | "safe";
 }
 export interface Rescue {
   pickup: Point;
@@ -45,7 +46,7 @@ export function withinHelp(map: TacMap, from: Point, to: Point) {
 
 /** A short retreat from visible danger. Never cross a shut door or a solid corner. */
 export function retreat(map: TacMap, c: Civilian, danger: Point, occupied: Point[]) {
-  if (c.injured || c.status === "safe" || c.status === "guided" || lvl(c) !== lvl(danger) ||
+  if (c.injured || c.status === "dead" || c.status === "safe" || c.status === "guided" || lvl(c) !== lvl(danger) ||
       dist(c,danger) > 5 || !map.clearLine(c,danger)) return;
   const options = map.neighbours(c).filter(p => lvl(p) === lvl(c) && map.thingAt(p.x,p.y,lvl(p)) === "none" &&
     Number.isFinite(map.stepCost(c,p)) && dist(p,danger) > dist(c,danger) && !occupied.some(o => samePoint(p,o)));

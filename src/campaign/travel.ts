@@ -7,6 +7,8 @@ interface TravelState {
   calls: Call[];
   news: string[];
   rand(): number;
+  missedCall(call: Call): void;
+  coldTrail(call: Call, late: boolean): void;
 }
 
 /**
@@ -39,6 +41,7 @@ export function advanceTravel(state: TravelState, until: number, returnHome: (ru
       state.news.push("It's still there, " + call.place);
       break;
     }
+    state.coldTrail(call, at - call.at >= TRAIL_HOURS * HOUR_MS);
     next.back = at + travelHours(call.km, next.by!) * HOUR_MS;
     state.news.push("Nothing " + call.place + " by the time they got there");
   }
@@ -46,7 +49,10 @@ export function advanceTravel(state: TravelState, until: number, returnHome: (ru
   const reached = stopped ? state.time : until;
   for (let i = state.calls.length - 1; i >= 0; i--) {
     const call = state.calls[i];
-    if (reached - call.at >= TRAIL_HOURS * HOUR_MS) state.calls.splice(i, 1);
+    if (reached - call.at >= TRAIL_HOURS * HOUR_MS) {
+      state.calls.splice(i, 1);
+      if (call.heard) state.missedCall(call);
+    }
     else if (!call.heard && call.at <= reached) {
       call.heard = true;
       state.news.push(call.caller + " has seen something " + call.place + ", " + call.km + " km away");

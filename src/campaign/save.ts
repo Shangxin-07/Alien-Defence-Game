@@ -1,3 +1,4 @@
+import type { TrustEntry } from "./trust";
 import { CITIES } from "../geoscape/cities";
 import { genderFor } from "../tactical/gender";
 import { BaseLayout, SavedBase } from "../base/layout";
@@ -45,6 +46,8 @@ export interface SavedCampaign {
   survival?: Survival;
   localAid?: string;
   trust?: number;
+  trustLog?: TrustEntry[];
+  reliefDay?: number;
   rescuesSinceVolunteer?: number;
   prologue?: PrologueRecord | null;
   /** Missing in saves from before staff existed. */
@@ -70,6 +73,8 @@ export function toSave(c: Campaign): SavedCampaign {
     survival: c.survival,
     localAid: c.localAid,
     trust: c.trust,
+    trustLog: c.trustLog,
+    reliefDay: c.reliefDay,
     rescuesSinceVolunteer: c.rescuesSinceVolunteer,
     prologue: c.prologue,
     staff: c.staff,
@@ -108,6 +113,8 @@ export function restore(c: Campaign, data: SavedCampaign): void {
   c.funds = data.funds;
   c.ids.base = data.nextId;
   c.trust = data.trust ?? 0;
+  c.trustLog = data.trustLog ?? [];
+  c.reliefDay = data.reliefDay ?? 0;
   c.rescuesSinceVolunteer = data.rescuesSinceVolunteer ?? 0;
   c.localAid = data.localAid ?? "";
   c.survival = data.survival && Object.hasOwn(SURVIVAL, data.survival) ? data.survival : "hard";

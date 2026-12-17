@@ -26,6 +26,7 @@ import { recruitPanel } from "./ui/panels/recruit";
 import { scavengePanel } from "./ui/panels/scavenge";
 import { sightingsPanel } from "./ui/panels/sightings";
 import { staffPanel } from "./ui/panels/staff";
+import { trustPanel } from "./ui/panels/trust";
 import { techPanel } from "./ui/panels/tech";
 import { MATERIALS, SUPPLY_NAMES, SURVIVAL, Survival } from "./campaign/scavenge";
 
@@ -51,7 +52,7 @@ const globe = new Globe(scene, maps.day, maps.overlay, new Color(token("--amber"
 const labels = new GlobeLabels($("globeLabels"));
 const marks = new BaseMarks($("baseMarks"));
 const view = new OrbitView(camera, canvas);
-const clock = new GameClock(campaign.time, 60);
+const clock = new GameClock(campaign.time, 5);
 
 // ---------- Panels and fights ----------
 const host: FightHost = {
@@ -65,6 +66,7 @@ const host: FightHost = {
     return !screen.hidden;
   },
   leaveGlobe() {
+    if (clock.rate > 5) setRate(5);
     screen.hidden = true;
     view.enabled = false;
   },
@@ -83,10 +85,11 @@ const host: FightHost = {
 };
 
 /** The panels opened from the command panel. To add one, see ui/panel.ts. */
+const trust = new Panel(trustPanel(host));
 const sightings = new Panel(sightingsPanel(host));
 const scavenging = new Panel(scavengePanel(host));
 const panels = [recruitPanel, armouryPanel, allocationPanel, staffPanel, techPanel].map((make) => new Panel(make(host)));
-panels.push(scavenging, sightings);
+panels.push(scavenging, sightings, trust);
 for (const button of document.querySelectorAll(".lockedGeo")) {
   button.addEventListener("click", () => toast("You are currently limited to this city."));
 }
@@ -215,8 +218,7 @@ for (const { label, rate } of TIME_SPEEDS) {
   b.textContent = label;
   b.setAttribute("aria-pressed", String(rate === clock.rate));
   b.addEventListener("click", () => {
-    clock.rate = rate;
-    for (const x of speedBox.children) x.setAttribute("aria-pressed", String(x === b));
+    setRate(rate === 0 && clock.rate === 0 ? 5 : rate);
   });
   speedBox.appendChild(b);
 }
@@ -240,6 +242,7 @@ spinBox.addEventListener("change", () => {
 
 function setRate(rate: number) {
   clock.rate = rate;
+  speedBox.children[0].textContent = rate === 0 ? "Resume 5s" : "Pause";
   [...speedBox.children].forEach((x, i) => x.setAttribute("aria-pressed", String(TIME_SPEEDS[i].rate === rate)));
 }
 
@@ -259,7 +262,6 @@ function baseSummary(b: BaseRecord): string {
 
 function refreshBases() {
   $("globeFunds").textContent = money(campaign.funds);
-  $("localTrust").textContent = String(campaign.trust);
   $("localAid").hidden = !campaign.localAid;
   $("localAid").textContent = "Last response · " + campaign.localAid;
   const list = $("baseList");
@@ -365,7 +367,7 @@ function found(ll: LatLon) {
   picked = { kind: "base", id: b.id };
   globe.hideMarker();
   toast(`${b.name} founded${b.city ? ` under ${b.city}` : ""}`);
-  if (first) setRate(60);
+  if (first) setRate(5);
   refresh();
 }
 
@@ -400,12 +402,17 @@ function enterBase(b: BaseRecord) {
     date: dateText,
     foodDays: () => campaign.foodDays,
     wait: (days) => {
-      const done = campaign.advanceDays(days);
+      const done = campaign.advanceDays(days, true);
+      const call = campaign.callNotice;
       clock.time = campaign.time;
       campaign.open(b);
       persist();
       // A run in trouble pulls you out of the base to deal with it.
-      if (campaign.ambush) window.setTimeout(() => leaveBase(b), 0);
+      if (call || campaign.ambush) window.setTimeout(() => {
+        if (call) setRate(0);
+        leaveBase(b);
+        completed([]);
+      }, 0);
       return done.map(({ base, item }) => ({ base: base.name, item }));
     },
     save: () => {
@@ -504,14 +511,23 @@ function frame(now: number) {
   const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
   last = now;
   requestAnimationFrame(frame);
-  if (screen.hidden || saves.open) return;
+  if (screen.hidden || saves.open || sightings.isOpen || trust.isOpen) {
+    if (clock.rate > 5) setRate(5);
+    return;
+  }
   // Nothing happens in the world until the first base is up.
   // A run in a fight holds the clock until the player deals with it.
-  if (campaign.bases.length && !campaign.ambush && !sightings.isOpen) {
+  if (campaign.bases.length && !campaign.ambush && clock.rate) {
     clock.tick(dt);
     const waiting = campaign.openCalls[0]?.id;
     const count = campaign.calls.length;
-    completed(campaign.advanceTo(clock.time));
+    const done = campaign.advanceTo(clock.time, true);
+    clock.time = campaign.time;
+    if (campaign.callNotice) {
+      setRate(0);
+      persist();
+    }
+    completed(done);
     if (campaign.calls.length !== count || campaign.openCalls[0]?.id !== waiting) {
       sightings.refresh();
       if (campaign.homeCity) refreshBases();

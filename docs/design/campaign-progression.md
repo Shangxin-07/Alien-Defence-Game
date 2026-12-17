@@ -47,6 +47,34 @@ including Unknown or Occupied, can prevent local people from defending their own
 - Let ordinary missions produce leads and witnesses. A rescued dispatcher might identify three
   similar disappearances. Following that lead could reveal a pattern across the city's districts.
 
+### Phase One implementation order
+
+Use the existing sighting and rescue loop to test the first three steps. Keep the Geoscape
+locked after city selection until the final step is ready.
+
+1. **Public trust.** Show city standing and explain each change in the debrief. Start Unproven.
+   Credit turning up even if the team is lost. Track rescues, alien removal, confirmed civilian
+   deaths and ignored reachable calls separately. Keep basic distress calls and a way to rebuild
+   trust available at every standing.
+2. **Threat visibility.** Track alien activity in each neighbourhood even when nobody reports
+   it. Use city trust to determine how much intelligence residents share. At low trust, show
+   individual calls and leave the wider picture unknown. At Trusted, show broad estimates where
+   witnesses have evidence. At Proven, add trends and the last confirmation date. Always retain
+   evidence the squad gathered directly. A quiet radio alone cannot certify a safe district.
+   **Never show the true strategic threat score or 100% certainty.** Strong, recent evidence
+   narrows the estimated range. Even at Proven, leave room for hidden activity. Conflicting
+   or ageing reports widen the range again. Distinguish a confirmed tactical kill from an
+   estimate of how many aliens remain in the neighbourhood.
+3. **City progression.** Use sustained reductions in actual threat to determine which
+   neighbourhoods recover. Show a concrete local benefit, such as a clinic reopening. If a
+   team evacuates everyone and withdraws, public trust can rise while the district remains
+   dangerous. Test that case before introducing more mission types.
+4. **Mission variety.** Add overwhelming-force evacuations, investigations, infestations and
+   targeted raids. Define what each outcome changes for residents, intelligence and local
+   threat using the same rules as the ordinary calls.
+5. **Phase transition.** Only after the city systems work together, test recognition, funding,
+   paid recruitment and access to the wider Geoscape.
+
 **Becoming an organisation.** The survivors establish a reliable base, recruit people beyond
 their original circle, keep records, coordinate rescues and repeatedly protect their community.
 Reflect this in the interface and story. Early reports come from neighbours and volunteers.
@@ -462,10 +490,10 @@ not hard locks on entire research families. An early capture should still matter
 1. **Tune the local opening.** The [campaign](../../src/campaign/campaign.ts) starts in a
    player-selected city with one base and no council grant. Rescue volunteers and occasional
    high-trust walk-ins replace street recruiting. Food, money and recruits come from separate
-   civilian offers. The first trust pass rewards rescues, answered encounters and clearance.
-   Next, account for ignored calls, civilian deaths and recovery from low trust. Record attendance
-   before combat and apply the same rules to manual and automated outcomes.
-2. **Prove the transition.** Build one end-to-end example from a city rescue to recognition,
+   civilian offers. The trust log records responses, rescues, clearance, missed opportunities
+   and confirmed civilian deaths. Shelter requests offer daily recovery below zero. The next
+   step is uncertain neighbourhood intelligence, using trust to improve reports.
+2. **Complete the city before testing the transition.** Follow the [Phase One implementation order](#phase-one-implementation-order). Build one end-to-end example from a city rescue to recognition,
    funded purchasing, a nearby domestic request and a second base. Check that one sponsor can
    sustain one ordinary base without making expansion free.
 3. **Add the political map and one foreign agreement.** The current [map generator](../../scripts/build-geo.mjs)

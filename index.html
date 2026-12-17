@@ -31,7 +31,9 @@
           <button type="button" class="go" id="beginCity" disabled>Start prologue</button>
         </div>
         <div class="row"><span>Funds</span><span id="globeFunds">—</span></div>
-        <div class="row"><span>Local trust</span><span id="localTrust">0</span></div>
+        <button id="openTrust" class="staffbtn" type="button" hidden>
+          <span class="name">Local trust</span><span id="localTrust" class="meta"></span>
+        </button>
         <div class="spoils" id="localAid" hidden></div>
         <div id="spoils" class="spoils" hidden></div>
         <div class="row" id="suppliesRow" hidden><span>Supplies</span><span id="globeSupplies">—</span></div>
@@ -97,6 +99,18 @@
         </div>
       </section>
 
+      <div class="modal" id="trustModal" hidden>
+        <div class="card staffcard" role="dialog" aria-modal="true" aria-labelledby="trustTitle">
+          <div class="cardhead"><h1 id="trustTitle">Local trust</h1><button id="closeTrust" type="button">Close</button></div>
+          <h2 id="trustStanding"></h2>
+          <div id="trustScale"></div>
+          <p id="trustEffect"></p>
+          <button id="helpNeighbours" type="button" hidden>Relay shelter requests (+1 trust)</button>
+          <p class="dim note">Answering a call, clearing the threat and each rescue earn one point apiece. Each civilian killed by aliens costs one point. Ignoring a reachable call costs two.</p>
+          <h2>Recent reports</h2>
+          <ul id="trustHistory" class="people"></ul>
+        </div>
+      </div>
       <div class="modal" id="scavengeModal" hidden>
         <div class="card staffcard" role="dialog" aria-modal="true" aria-labelledby="scavengeTitle">
           <div class="cardhead">

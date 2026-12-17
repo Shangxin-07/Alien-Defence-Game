@@ -41,11 +41,13 @@ export function sightingsPanel(ui: Ui): PanelSpec {
     if (callPick === null && calls.length) callPick = calls[0].id;
     const list = $("callList");
     list.replaceChildren();
+    const stakes = (c: (typeof calls)[number]) => c.triaged ? "Team committed elsewhere" :
+      campaign.canReach(c) || c.reachable ? "Unanswered −2 trust" : "No feasible response, no penalty";
     for (const c of calls) {
       const ago = (now - c.at) / HOUR_MS;
       const b = choiceButton(
         `Something ${c.place}`,
-        `${c.caller} called it in ${hoursText(ago)} ago. ${c.km} km away. Gone for sure in ${hoursText(Math.max(0, TRAIL_HOURS - ago))}.`,
+        `${c.caller} called it in ${hoursText(ago)} ago. ${c.km} km away. Gone for sure in ${hoursText(Math.max(0, TRAIL_HOURS - ago))}. ${stakes(c)}.`,
         c.id === callPick,
       );
       b.addEventListener("click", () => {

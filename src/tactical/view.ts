@@ -757,8 +757,8 @@ export class TacticalView {
       v.motion.condition(c.injured ? .5 : 1, 25, c.injured);
       v.motion.stance(c.status === "sheltering", false, true);
       const marker = v.g.getObjectByName("survivor") as Mesh<RingGeometry, MeshBasicMaterial>;
-      marker.material.color.set(c.status === "guided" ? 0x68f9e6 : 0xffca63);
-      v.shown = c.status !== "safe" && (c.status === "guided" || !!b.visible[b.map.idx(c.x,c.y,lvl(c))]);
+      marker.material.color.set(c.threatened ? 0xff5947 : c.status === "guided" ? 0x68f9e6 : 0xffca63);
+      v.shown = c.status !== "dead" && c.status !== "safe" && (c.status === "guided" || !!b.visible[b.map.idx(c.x,c.y,lvl(c))]);
       v.g.visible = v.shown && this.inSight(pos,lvl(c));
     });
   }

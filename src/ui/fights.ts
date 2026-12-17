@@ -1,3 +1,4 @@
+import { missionTrust, signed } from "../campaign/trust";
 import type { Gender } from "../tactical/gender";
 import { kitAfter, describeKit, noKit } from "../campaign/armoury";
 import { SITES, runWhere } from "../campaign/scavenge";
@@ -100,10 +101,11 @@ export function ambushDialog(host: FightHost): { check(): void } {
     openCombat({
       cityMode: !!campaign.homeCity,
       prologue: fight,
+      trustPreview: r => preview(r, !!run.call),
       knowledge,
       finish: (r) => {
         campaign.resolveAmbush({
-          rescued: r.rescued,
+          rescued: r.rescued, civilianDeaths: r.civilianDeaths, turns: r.turns,
           outcome: r.outcome,
           recovered: r.recovered,
           race,
@@ -124,6 +126,11 @@ export function ambushDialog(host: FightHost): { check(): void } {
   });
 
   return { check };
+}
+
+function preview(result: CombatResult, call: boolean) {
+  const impact = missionTrust(result, call);
+  return `Local trust ${signed(impact.delta)} · ${impact.detail}`;
 }
 
 /** The opening battle: one night in a city, hunted by a single alien. Whoever gets out becomes your first staff. */
@@ -156,12 +163,13 @@ export function playPrologue(host: FightHost): void {
   openCombat({
     prologue,
     cityMode: !!campaign.homeCity,
+    trustPreview: r => campaign.prologue ? "Replay · Trust unchanged" : preview(r, false),
     changeDistrict(district) {
       prologue = startPrologue(city, seed, district);
       openCombat({ ...this, prologue });
     },
     finish: (r) => {
-      campaign.recordPrologue({ city: city.name, rescued: r.rescued, outcome: r.outcome, recovered: r.recovered, survivors: r.survivors, turns: r.turns });
+      campaign.recordPrologue({ city: city.name, rescued: r.rescued, civilianDeaths: r.civilianDeaths, outcome: r.outcome, recovered: r.recovered, survivors: r.survivors, turns: r.turns });
       enlist(r.people, r.fallen);
       if (r.recovered.length) host.toast(`Recovered: ${r.recovered.join(", ")}`);
       back();

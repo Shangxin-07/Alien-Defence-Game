@@ -27,6 +27,7 @@ export type Gear = Pick<Unit, "weapon" | "ammo" | "clips" | "tools">;
 
 export interface CombatResult {
   rescued: number;
+  civilianDeaths: number;
   outcome: Outcome;
   recovered: string[];
   survivors: number;
@@ -45,6 +46,7 @@ export interface CombatResult {
 export interface CombatHost {
   prologue: Prologue;
   cityMode?: boolean;
+  trustPreview?(result: CombatResult): string;
   changeDistrict?(district: District): void;
   /** The player read the results and wants to carry on. */
   finish(result: CombatResult): void;
@@ -193,7 +195,9 @@ function evacReadout(b: Battle) {
   const people = b.rescue?.people ?? [];
   const safe = people.filter(c => c.status === "safe").length;
   const moving = people.filter(c => c.status === "guided").length;
-  return `Evacuated ${safe}/${people.length}${moving ? " · " + moving + " en route" : ""}`;
+  const deaths = people.filter(c => c.status === "dead").length;
+  const danger = people.filter(c => c.threatened).length;
+  return `Evacuated ${safe}/${people.length}${deaths ? " · " + deaths + " dead" : ""}${danger ? " · " + danger + " in danger" : ""}${moving ? " · " + moving + " en route" : ""}`;
 }
 
 function refreshEvac(b: Battle) {
@@ -208,9 +212,9 @@ function refreshEvac(b: Battle) {
 $("evacSite").addEventListener("click", () => {
   if (!battle?.rescue || busy()) return;
   const site = battle.rescue;
-  const stops = site.people.flatMap((c,i) => c.status === "safe" ? [] : [{
+  const stops = site.people.flatMap((c,i) => c.status === "safe" || c.status === "dead" ? [] : [{
     p: c.status === "guided" || battle!.visible[battle!.map.idx(c.x,c.y,lvl(c))] ? c : reports[i],
-    text: c.status === "guided" ? "On the way to pickup" : c.injured ? "Injured civilian · face the diamond and move alongside" : "Civilian report · search nearby",
+    text: c.threatened ? "In danger · Reach them or stop the alien this turn" : c.status === "guided" ? "On the way to pickup" : c.injured ? "Injured civilian · face the diamond and move alongside" : "Civilian report · search nearby",
   }]);
   stops.push({ p: site.pickup, text: "Pickup point · civilians return here" });
   const stop = stops[reportIndex++ % stops.length];
@@ -229,7 +233,7 @@ function districtBrief(p: Prologue) {
     ? `<label>District <select id="districtChoice">${options}</select></label>`
     : `<b>${district.name}</b>`;
   return `<p>${area} · ${district.brief}</p>
-    <p><b>Optional rescue</b> · Move next to an amber diamond to help. Civilians return to the turquoise pickup marker each round. Select Evacuated to cycle reports. Defeat or capture all aliens to rescue everyone. If you withdraw, only civilians who reached pickup are safe.</p>${sceneOptions()}`;
+    <p><b>Optional rescue</b> · Move next to an amber diamond to help. Civilians return to the turquoise pickup marker each round. Select Evacuated to cycle reports. If a civilian is in danger, help them or stop the adjacent alien before ending your turn. Clearing all aliens saves everyone still alive. If you withdraw, only civilians who reached pickup are safe.</p>${sceneOptions()}`;
 }
 
 /** The level name, and which way there are aliens in view that this level hides. */
@@ -348,7 +352,7 @@ function preview() {
     if (own && own.side === "human") return hint(`<b>${escape(own.name)}</b> <span class="dim">${escape(own.role)}</span>`);
     if (!reach) return hint(defaultHint());
     const i = battle.map.idx(hover.x, hover.y, lvl(hover));
-    const civilian = battle.rescue?.people.find(c => c.status !== "safe" && samePoint(c,hover!) && (c.status === "guided" || battle!.visible[i]));
+    const civilian = battle.rescue?.people.find(c => c.status !== "dead" && c.status !== "safe" && samePoint(c,hover!) && (c.status === "guided" || battle!.visible[i]));
     if (civilian) return hint(civilian.status === "guided" ? "Civilian heading to pickup." :
       `<b>${civilian.injured ? "Injured civilian" : "Civilian"}</b> · Move beside them to help.`);
     const c = reach.cost[i];
@@ -1202,9 +1206,12 @@ function results(o: Outcome) {
   const fallen = b.humans.filter((u) => !alive(u)).map((u) => ({ id: u.id, name: u.name, role: u.role, deeds: { ...(u.deeds ?? emptyDeeds()) } }));
   const commanderDown = b.aliens.some((a) => a.mind?.rank === "leader" && !conscious(a));
   const rescued = b.rescue?.people.filter(c => c.status === "safe").length ?? 0;
-  const result: CombatResult = { rescued, outcome: o, recovered, survivors: survivors.length, turns: b.turn, people, fallen, tally: { ...b.tally }, commanderDown };
+  const civilianDeaths = b.rescue?.people.filter(c => c.status === "dead").length ?? 0;
+  const result: CombatResult = { rescued, civilianDeaths, outcome: o, recovered, survivors: survivors.length, turns: b.turn, people, fallen, tally: { ...b.tally }, commanderDown };
   const won = o === "captured" || o === "killed";
-  const rescueLine = b.rescue ? `<p><b>${evacReadout(b)}</b> · Optional rescue</p>` : "";
+  const trust = host?.trustPreview?.(result);
+  const rescueLine = (b.rescue ? `<p><b>${evacReadout(b)}</b> · Optional rescue</p>` : "") +
+    (trust ? `<p>${escape(trust)}</p>` : "");
   const lookBack = rewindable() ? [{ label: "Look back", run: () => openTimeline() }] : [];
   const roll = b.humans
     .map((u) => {

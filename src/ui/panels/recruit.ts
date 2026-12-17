@@ -66,7 +66,7 @@ export function recruitPanel(ui: Ui): PanelSpec {
     }
     if (!campaign.pledges.length) pledges.innerHTML = `<li class="dim">No promises to keep.</li>`;
 
-    $("recruitNote").textContent = `Rescued civilians may volunteer. Each new recruit needs food every day. At ${WALK_IN_TRUST} local trust, people may also approach you with requests. You have ${campaign.trust} trust.`;
+    $("recruitNote").textContent = campaign.trust < 0 ? "No new volunteers while Distrusted. See Local trust for ways to help." : `Rescued civilians may volunteer. Each new recruit needs food every day. At ${WALK_IN_TRUST} local trust, people may also approach you with requests. You have ${campaign.trust} trust.`;
   }
 
   return { modal: "recruitModal", open: "openRecruit", close: "closeRecruit", draw, summary };

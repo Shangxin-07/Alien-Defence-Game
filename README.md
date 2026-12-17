@@ -34,8 +34,12 @@ Version one files cannot be imported.
 - **Rescue civilians to recruit.** A survivor may share three food, contribute $15,000 or
   volunteer. At least one person offers to join within every five rescues. Review offers in
   Recruitment before committing another daily ration. Replaying the prologue gives no extra aid.
-  Each rescue, completed clearance and sighting answered in battle earns one local trust point
-  apiece. At 20 trust there is a 35% chance each week of an applicant with a request.
+- **Local trust** shows the last 12 reports. Earn one point per rescue, one for clearing a
+  threat and one for a genuine response, even if the squad is lost. Ignoring a reachable
+  call costs two points. An alien killing a civilian costs one point per death. If a civilian
+  is threatened, help them or stop the nearby alien before ending your turn.
+  Below zero, offers dry up. Relay shelter requests once a day to recover. From zero you are
+  Unproven. Trusted (20) brings a 35% weekly chance of an applicant. Proven (40) raises it to 60%.
 - **The survivors become your first staff.** Whoever walked out (wounds and all) moves into
   your first base. If nobody did, a local volunteer steps in. In
   **Staff & research** in city command, put each person on research, construction or rest. Anyone
@@ -129,7 +133,8 @@ cannot be read, automatic writes stop. Download the original data before choosin
 replacement. If another tab has changed the save, export any progress you want to
 keep and reload before continuing.
 
-The clock pauses while Saves or Sightings is open. Check the food estimate in the
+New sightings interrupt base waits and pause the clock. Use **Resume 5s** to restart safely.
+Saves, Sightings and Local trust also pause time while open. Check the food estimate in the
 base header before skipping ahead. It counts full days at the current headcount,
 without assuming any future harvests or scavenging.
 

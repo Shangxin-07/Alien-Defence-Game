@@ -22,6 +22,10 @@ export interface Call {
   at: number;
   /** Already in the news. */
   heard?: boolean;
+  /** A fit team could have arrived before the trail went cold. */
+  reachable?: boolean;
+  /** The last available team answered another simultaneous appeal. */
+  triaged?: boolean;
 }
 
 export interface Vehicle {

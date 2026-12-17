@@ -63,3 +63,9 @@
   #cityPins button.cityPin { width: 30%; }
   .cityPin::after { display: none; }
 }
+
+#trustScale { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+#trustScale span { padding: 8px 2px; color: var(--dim); text-align: center; border-top: 3px solid var(--line); font-size: clamp(9px, 2vw, 12px); }
+#trustScale .current { color: var(--amber); border-color: currentColor; background: #e8a93b12; }
+#trustHistory li > b { white-space: nowrap; }
+#trustHistory .meta { color: #9bb4bf; }

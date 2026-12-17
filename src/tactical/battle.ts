@@ -218,7 +218,8 @@ export class Battle {
   private guide(u: Unit) {
     if (!this.rescue) return;
     for (const c of this.rescue.people) {
-      if (c.status === "safe" || c.status === "guided" || !withinHelp(this.map, u, c)) continue;
+      if (c.status === "dead" || c.status === "safe" || c.status === "guided" || !withinHelp(this.map, u, c)) continue;
+      c.threatened = false;
       c.status = "guided";
       this.events.push({ kind: "say", text: c.injured ? "First aid given. Survivor heading to pickup." : "Civilian heading to pickup.", tone: "good" });
     }
@@ -242,6 +243,21 @@ export class Battle {
       c.status = "fleeing";
       this.civilianStep(index, next);
     });
+  }
+
+  /** Give the player a full turn to intervene before an exposed civilian is lost. */
+  private civilianDanger(resolve: boolean) {
+    for (const c of this.rescue?.people ?? []) {
+      if (c.status === "safe" || c.status === "dead" || c.status === "guided") continue;
+      const danger = this.aliens.some(a => conscious(a) && withinHelp(this.map, a, c));
+      if (resolve && c.threatened && danger) {
+        c.status = "dead";
+        this.events.push({ kind: "say", text: "An alien killed a civilian.", tone: "bad" });
+      } else if (!resolve && danger) {
+        this.events.push({ kind: "say", text: "Civilian in danger! Reach them or stop the alien this turn.", tone: "bad" });
+      }
+      c.threatened = !resolve && danger;
+    }
   }
 
   private evacuate() {
@@ -794,10 +810,12 @@ export class Battle {
     }
     for (const u of this.humans) u.revealed = false;
     this.events.push({ kind: "turn", side: "alien", number: this.turn });
+    this.civilianDanger(true);
     this.evacuate();
     this.startTurn("alien");
     if (!this.outcome) this.alienTurn();
     if (!this.outcome) {
+      this.civilianDanger(false);
       this.turn++;
       this.side = "human";
       for (const a of this.aliens) a.revealed = false;
@@ -1240,7 +1258,10 @@ export class Battle {
   private finish(o: Outcome) {
     this.outcome = o;
     if (o === "captured" || o === "killed") {
-      for (const c of this.rescue?.people ?? []) c.status = "safe";
+      for (const c of this.rescue?.people ?? []) if (c.status !== "dead") {
+        c.status = "safe";
+        c.threatened = false;
+      }
     }
     this.events.push({ kind: "end", outcome: o });
   }

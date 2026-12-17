@@ -1,3 +1,4 @@
+import { MissionImpact, NEGLECT, TrustEntry, WALK_IN_TRUST, missionTrust, signed, standing } from "./trust";
 import { dailyCare } from "./care";
 import { advanceTravel } from "./travel";
 import { genderFor } from "../tactical/gender";
@@ -20,7 +21,7 @@ import {
 } from "./scavenge";
 import { ROOMS } from "../base/rooms";
 import {
-  CALL_CHANCE, CAR_SCRAP, CAR_SEATS, CAR_WORK, Call, HOUR_MS, MAX_MECHANICS, SIGHTING_LOYALTY, SIGHTING_SCRAP, Travel, Vehicle,
+  CALL_CHANCE, CAR_SCRAP, CAR_SEATS, CAR_WORK, Call, HOUR_MS, TRAIL_HOURS, MAX_MECHANICS, SIGHTING_LOYALTY, SIGHTING_SCRAP, Travel, Vehicle,
   carName, rollCall, travelHours, tripFuel,
 } from "./sightings";
 import { Job, LAB_BONUS, LIAISON, Person, buildSkill, fitToWork, profileOf, settle, workPace } from "./staff";
@@ -40,7 +41,7 @@ import { Deeds, addDeeds } from "../tactical/deeds";
 export const DAY_MS = 86_400_000;
 /** Nobody is paying you yet: the opening is built by hand. */
 export const START_FUNDS = 0;
-export const WALK_IN_TRUST = 20;
+export { WALK_IN_TRUST } from "./trust";
 /** Until governments take notice, the council sends what it can scrape together, once a month. */
 export const GRANT = 1_000_000;
 export const GRANT_DAYS = 30;
@@ -87,6 +88,7 @@ export interface Completion {
 
 /** How the opening night went, and what it brought home. */
 export interface PrologueRecord {
+  civilianDeaths?: number;
   rescued?: number;
   city: string;
   outcome: Outcome | "skipped";
@@ -99,6 +101,8 @@ export const prologueWon = (p: PrologueRecord | null) => p?.outcome === "capture
 
 /** How a fight on a scavenging run ended, and who walked away. */
 export interface AmbushResult {
+  civilianDeaths?: number;
+  turns?: number;
   rescued?: number;
   outcome: Outcome;
   /** One item per alien brought down. Missing means the old rule: one body or prisoner for a win. */
@@ -211,11 +215,60 @@ export class Campaign {
   trust = 0;
   rescuesSinceVolunteer = 0;
 
-  private localSupport(rescued: number, cleared: boolean, answered: boolean) {
+  trustLog: TrustEntry[] = [];
+  reliefDay = 0;
+
+  private recordTrust(subject: string, detail: string, delta: number) {
     if (!this.homeCity) return;
-    const gain = rescued + Number(cleared) + Number(answered);
-    if (!gain) return;
-    this.trust += gain;
+    const before = standing(this.trust);
+    this.trust += delta;
+    this.trustLog.unshift({ day: this.day, subject, detail, delta, total: this.trust });
+    this.trustLog.length = Math.min(12, this.trustLog.length);
+    if (before !== standing(this.trust)) this.news.push("Local standing changed to " + standing(this.trust));
+    if (this.trust < 0) this.candidates.length = 0;
+    this.news.push(`${subject} · ${detail} · Trust ${signed(delta)}`);
+  }
+
+  /** A way back even without a fit squad or spare stores. */
+  helpNeighbours() {
+    if (!this.homeCity || !this.bases.length || this.trust >= 0 || this.day < this.reliefDay) throw new Error("Local relief unavailable");
+    this.reliefDay = this.day + 1;
+    this.recordTrust("Neighbourhood relief", "Relayed shelter requests to local families", 1);
+  }
+
+  canReach(call: Call) {
+    const hours = TRAIL_HOURS - (this.time - call.at) / HOUR_MS;
+    const car = this.freeCar && this.supplies.fuel >= tripFuel(call.km);
+    return hours > travelHours(call.km, car ? "car" : "foot") &&
+      this.staff.some(p => this.canScavenge(p) && !dutyClash(p, "hunt")?.locked);
+  }
+
+  private observeCalls() {
+    if (!this.homeCity) return;
+    for (const call of this.calls) {
+      if (!call.heard || call.at > this.time || !this.canReach(call)) continue;
+      call.reachable = true;
+      call.triaged = false;
+    }
+  }
+
+  missedCall(call: Call) {
+    const ignored = call.reachable && !call.triaged;
+    this.recordTrust(call.caller + " " + call.place, ignored ? "Reachable call unanswered" :
+      call.triaged ? "Team committed to another call" : "No team could reach the scene", ignored ? -NEGLECT : 0);
+  }
+
+  coldTrail(call: Call, late: boolean) {
+    this.recordTrust(call.caller + " " + call.place, late ? "Dispatched but arrived too late" : "Team attended · Trail already cold", late ? 0 : 1);
+  }
+
+  private localSupport(result: MissionImpact, subject: string, call: boolean) {
+    if (!this.homeCity || result.outcome === "skipped") return;
+    const rescued = result.rescued ?? 0;
+    const { delta, detail } = missionTrust(result, call);
+    this.recordTrust(subject, detail, delta);
+    this.localAid = "";
+    if (!rescued || this.trust < 0) return;
     let food = 0, cash = 0, volunteers = 0;
     for (let i = 0; i < rescued; i++) {
       const roll = this.rand();
@@ -231,8 +284,8 @@ export class Campaign {
     this.funds += cash;
     const gifts = [food && `+${food} food`, cash && `+$${cash / 1000}k`,
       volunteers && `${volunteers} volunteer${volunteers === 1 ? "" : "s"} in Recruitment`].filter(Boolean);
-    this.localAid = [`${rescued} rescued`, `+${gain} trust`, ...gifts].join(" · ");
-    this.news.push(this.localAid);
+    this.localAid = gifts.join(" · ");
+    if (this.localAid) this.news.push(this.localAid);
   }
 
   /** Records the prologue. A replay never throws away a better result. */
@@ -244,7 +297,7 @@ export class Campaign {
       this.stock(["plasmaPistol"]);
       if (this.staff.length) this.quartermaster();
     }
-    if (!this.prologue) this.localSupport(r.rescued ?? 0, prologueWon(r), false);
+    if (!this.prologue) this.localSupport(r, "Opening night", false);
     this.prologue = r;
   }
 
@@ -512,6 +565,7 @@ export class Campaign {
     const reason = this.checkResponse(callId, team, by);
     if (reason) throw new Error(reason);
     const call = this.calls.find((c) => c.id === callId)!;
+    this.observeCalls();
     this.calls.splice(this.calls.indexOf(call), 1);
     const run = this.startRun("sighting", team, 1);
     run.call = call;
@@ -525,6 +579,7 @@ export class Campaign {
       run.vehicle = car.id;
       this.supplies.fuel -= tripFuel(call.km);
     }
+    for (const other of this.openCalls) if (other.reachable && !this.canReach(other)) other.triaged = true;
     return run;
   }
 
@@ -733,7 +788,7 @@ export class Campaign {
       this.news.push("Word gets round that you came when called");
     }
     if (dead.length) this.news.push(`Lost on the run: ${dead.map((p) => p.name).join(", ")}`);
-    this.localSupport(result.rescued ?? 0, won, !!run.call);
+    this.localSupport(result, run.call ? run.call.caller + " " + run.call.place : runWhere(run), !!run.call);
     this.endRun(run, spoils.share);
     this.backfill();
   }
@@ -781,6 +836,7 @@ export class Campaign {
       this.rec(p).ranFrom++;
       if (this.rand() < 0.4) p.health = Math.max(1, p.health - Math.ceil(p.stats.health * (0.2 + this.rand() * 0.2)));
     }
+    if (run.call) this.recordTrust(run.call.caller + " " + run.call.place, "Withdrew before engaging", 0);
     this.endRun(run, 0);
   }
 
@@ -1211,7 +1267,7 @@ export class Campaign {
       for (const item of base.layout.workDay()) done.push({ base, item });
     }
     this.harvest();
-    if (this.homeCity && this.bases.length && this.trust >= WALK_IN_TRUST && day % 7 === 0 && this.rand() < .35) {
+    if (this.homeCity && this.bases.length && this.trust >= WALK_IN_TRUST && day % 7 === 0 && this.rand() < (this.trust >= 40 ? .6 : .35)) {
       const visitor = rollCandidate(this.ids.candidate++, this.bases[0].id, day, this.rand);
       this.candidates.push(visitor);
       this.news.push(`${visitor.name} heard about your work and wants to join. Check Recruitment.`);
@@ -1290,26 +1346,40 @@ export class Campaign {
     this.supplies.scrap = base.layout.scrap;
   }
 
+  /** Set only when a UI time advance stops to show a newly received call. */
+  callNotice?: Call;
+
   /** Runs the clock to a new time; construction in every base moves on a day at a time. */
-  advanceTo(time: number): Completion[] {
+  advanceTo(time: number, stopOnCall = false): Completion[] {
+    this.callNotice = undefined;
     const done: Completion[] = [];
     // Everything waits while a run is in a fight.
     while (this.time < time && !this.ambush) {
       const boundary = CAMPAIGN_START + (this.day + 1) * DAY_MS;
-      const step = Math.min(time, boundary);
+      this.observeCalls();
+      let notice: Call | undefined;
+      if (stopOnCall) for (const c of this.calls) {
+        if (!c.heard && (!notice || c.at < notice.at)) notice = c;
+      }
+      const step = Math.min(time, boundary, notice ? Math.max(this.time, notice.at) : Infinity);
       const interrupted = advanceTravel(this, step, run => this.endRun(run));
       if (interrupted && this.time < boundary) break;
       this.time = step;
       if (step === boundary) done.push(...this.workDay(this.day));
+      this.observeCalls();
+      if (notice?.heard) {
+        this.callNotice = notice;
+        break;
+      }
     }
     for (const base of this.bases) base.layout.setCrew(this.builders(base.id));
     return done;
   }
 
-  advanceDays(days: number): Completion[] {
+  advanceDays(days: number, stopOnCall = false): Completion[] {
     // Land just after the day boundary so a partial day already elapsed isn't lost or double counted.
     const target = CAMPAIGN_START + (this.day + days) * DAY_MS;
-    return this.advanceTo(Math.max(target, this.time));
+    return this.advanceTo(Math.max(target, this.time), stopOnCall);
   }
 
   /** Where a team's fight happens: the city their base hides under, or the nearest one. */
