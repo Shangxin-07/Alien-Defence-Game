@@ -164,6 +164,12 @@ Version one files cannot be imported.
   Estimates go stale after four days and become Unknown after ten. The colours indicate
   estimated alien activity, with Low, Guarded, Elevated, High and Severe bands. Even a
   strong assessment leaves uncertainty. Clearing a fight reduces activity locally.
+- **Survivor advisers** in City command brings up ten subjects. Click a face to read
+  their advice and open their service record. Background, skills, duties, perks and
+  experience decide who leads. A challenger needs a lead of more than five points
+  to take over. Choose a name to keep someone in charge, or choose Automatic.
+  Deputies cover injuries and deployments. If nobody can speak, field notes still
+  give the essential instructions. Mute alerts to keep handovers in the log only.
 - **The survivors become your first staff.** Whoever walked out (wounds and all) moves into
   your first base. If nobody did, a local volunteer steps in. In
   **Staff & research** in city command, put each person on research, construction or rest. Anyone

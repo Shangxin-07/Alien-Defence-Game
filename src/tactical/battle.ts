@@ -40,6 +40,7 @@ export interface Unit {
   role: string;
   /** One of your people's gender, for their portrait. Aliens have none. */
   gender?: Gender;
+  portraitId?: number;
   worn?: import("../campaign/armoury").ArmourId | null;
   /** One of your people's attributes and skills, where the fight started them. */
   profile?: Profile;

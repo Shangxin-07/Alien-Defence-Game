@@ -53,6 +53,7 @@ export interface Scavenger {
   name: string;
   role: string;
   gender?: Gender;
+  portraitId?: number;
   stats: Stats;
   health: number;
   /** What they carry. Without one, they fight with what their old job gave them, or a pistol. */
@@ -345,7 +346,7 @@ export function startAmbush(
       name: m.name,
       role: m.role,
       worn: m.kit ? m.kit.armour : kit?.armour ?? null,
-      gender: m.gender ?? genderFor(m.name),
+      gender: m.gender ?? genderFor(m.name), portraitId: m.portraitId,
       stats: { ...m.stats, armour: m.stats.armour + (carried?.armour ?? 0) },
       x: p.x,
       y: p.y,

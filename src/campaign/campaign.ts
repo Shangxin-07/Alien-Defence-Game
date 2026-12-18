@@ -12,6 +12,8 @@ import { fixedSite } from "../missions";
 import { CALM_DAYS, newRecovery, REPAIR_COST, SERVICES } from "./recovery";
 import { AREAS, ThreatState, areaOf, assess, createThreat, incident, observe as observeArea } from "./threat";
 import { RECOGNITION_TRUST, MissionImpact, NEGLECT, TrustEntry, missionTrust, signed, standing } from "./trust";
+import { newAdvisers, voiceOf } from "./advisers";
+import { assignPortraits } from "../tactical/portraits";
 import { dailyCare } from "./care";
 import { advanceTravel } from "./travel";
 import { genderFor } from "../tactical/gender";
@@ -147,6 +149,7 @@ export class Campaign {
   recovery = newRecovery();
   region = newRegion(0);
   politics = newPolitics();
+  advisers = newAdvisers();
 
   get town() {
     if (!this.sponsored || !this.homeCity || !this.bases.length) return undefined;
@@ -975,7 +978,9 @@ export class Campaign {
   /** Takes someone onto the staff, working out everything their attributes give them. */
   private join(p: Person) {
     this.wearInnate(p, settle(p));
+    p.voice = voiceOf(p);
     this.staff.push(p);
+    assignPortraits(this.staff);
   }
 
   /**
@@ -1399,7 +1404,11 @@ export class Campaign {
       this.news.push("Neighbours brought a meal for an injured survivor");
     }
     this.eat();
-    dailyCare(this.staff, this.supplies, (nurse, p) => this.improve(nurse, NURSED, `nursed:${p.id}`));
+    dailyCare(this.staff, this.supplies, (nurse, p) => {
+      const record = nurse.record;
+      if (record) record.treatments = (record.treatments ?? 0) + 1;
+      this.improve(nurse, NURSED, `nursed:${p.id}`);
+    });
     keepPromises(this, day);
     this.disloyal();
     for (let i = this.candidates.length - 1; i >= 0; i--) if (this.candidates[i].until < day) this.candidates.splice(i, 1);

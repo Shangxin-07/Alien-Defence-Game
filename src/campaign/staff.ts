@@ -26,6 +26,8 @@ export interface Person {
   role: string;
   /** Woman or man, for their portrait. Missing in old saves; `restore` works it out from the name. */
   gender?: Gender;
+  portraitId?: number;
+  voice?: import("./advisers").Voice;
   /** Who they are and what they've learned. Missing in saves from before attributes; see `settle`. */
   attributes?: Attributes;
   skills?: Skills;

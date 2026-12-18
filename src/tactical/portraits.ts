@@ -63,7 +63,7 @@ function rotate<T>(list: T[], key: number): T[] {
  * picked by their name so it doesn't change between fights. Nobody in a squad shares a face while
  * there's a spare one of the right gender; past that, faces repeat rather than cross over.
  */
-export function assignFaces(humans: readonly Pick<Unit, "id" | "name" | "role" | "gender">[]): Map<number, string> {
+export function assignFaces(humans: readonly Pick<Unit, "id" | "name" | "role" | "gender" | "portraitId">[]): Map<number, string> {
   const out = new Map<number, string>();
   const used = new Set<string>();
   for (const u of humans) {
@@ -71,11 +71,18 @@ export function assignFaces(humans: readonly Pick<Unit, "id" | "name" | "role" |
     const g = u.gender ?? genderFor(u.name);
     const job = BY_ROLE[u.role]?.[g] ?? [];
     const preferred = [...rotate(job.length ? job : DRIFTERS[g], h), ...rotate(DRIFTERS[g], h), ...rotate(g === "female" ? WOMEN : MEN, h)];
-    const face = preferred.find((f) => !used.has(f)) ?? preferred[0];
+    const saved = FACES[u.portraitId ?? -1];
+    const face = saved && faceGender(saved) === g ? saved : preferred.find((f) => !used.has(f)) ?? preferred[0];
     used.add(face);
     out.set(u.id, face);
   }
   return out;
+}
+
+/** Save the original choice so a change of squad never changes a survivor's face. */
+export function assignPortraits(people: Parameters<typeof assignFaces>[0]) {
+  const faces = assignFaces(people);
+  for (const p of people) p.portraitId = FACES.indexOf(faces.get(p.id)!);
 }
 
 /** Which gender a face shows, for the tests. */

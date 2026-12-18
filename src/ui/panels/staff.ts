@@ -1,3 +1,5 @@
+import { FACES } from "../../tactical/portraits";
+import { voiceOf } from "../../campaign/advisers";
 import { PERKS } from "../../tactical/perks";
 import { attributeLine, skillLine } from "../../tactical/attributes";
 import { Job, buildSkill, fitToWork } from "../../campaign/staff";
@@ -53,6 +55,7 @@ export function staffPanel(ui: Ui): PanelSpec {
     people.replaceChildren();
     for (const p of campaign.staff) {
       const li = document.createElement("li");
+      li.id = "staff-" + p.id;
       const where = campaign.bases.find((b) => b.id === p.base)?.name ?? "No base yet";
       const fit = fitToWork(p);
       const out = doing(campaign, p);
@@ -83,7 +86,14 @@ export function staffPanel(ui: Ui): PanelSpec {
       li.querySelector(".record summary")!.textContent = `Service record: ${recordSummary(rec)}`;
       li.querySelector(".record ul")!.innerHTML = recordLines(rec, campaign.day).map((l) => `<li>${escape(l)}</li>`).join("");
       li.querySelector("b")!.textContent = p.name;
-      li.querySelector(".dim")!.textContent = p.role;
+      li.querySelector(".dim")!.textContent = p.role + " · " + voiceOf(p);
+      if (p.portraitId !== undefined) {
+        const img = document.createElement("img");
+        img.src = FACES[p.portraitId];
+        img.alt = "";
+        img.className = "staffFace";
+        li.querySelector("b")!.before(img);
+      }
       const status = `${out ? ` · ${out}` : ""}${p.hunger ? ` · hungry ${p.hunger}d` : ""}${p.loyalty !== undefined ? ` · loyalty ${p.loyalty}` : ""}${p.dependants ? ` · family of ${p.dependants}` : ""}`;
       li.querySelector(".meta")!.textContent = `${where}${status} · HP ${p.health}/${p.stats.health}${fit ? "" : " · recovering"} · build ${buildSkill(p).toFixed(2)} · research ${p.aptitude.toFixed(2)}`;
       const [baseSel, sel] = li.querySelectorAll("select");

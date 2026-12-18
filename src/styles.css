@@ -333,3 +333,36 @@ button:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
   #globeScreen .tl button.staffbtn { padding-block: 3px; }
 }
 #globeScreen .cmds { flex-wrap: wrap; }
+
+/* Survivor briefings */
+.modal .card.adviserCard { max-width: 790px; }
+.adviserGrid { display: grid; grid-template-columns: 36% 1fr; gap: 18px; margin: 14px 0; }
+#subjects, #handovers { display: grid; gap: 4px; align-content: start; }
+#globeScreen #subjects button, #globeScreen #handovers button {
+  text-align: left; letter-spacing: normal; text-transform: none; white-space: normal;
+  display: flex; gap: 9px; align-items: center; padding: 5px 8px; font-size: 13px;
+}
+#subjects small { display: block; color: var(--ink); font-weight: normal; }
+#globeScreen #subjects [aria-pressed=true] { border-color: var(--amber); background: #342719; color: var(--amber); }
+#briefing { min-width: 0; background: #0c202e; border-top: 2px solid var(--coast); padding: 12px 16px; }
+#briefing h2 { margin: 0 0 10px; }
+#briefing .note { margin: 12px 0; color: #98b8c5; }
+#briefing select { max-width: 100%; }
+.speaker { display: flex; align-items: center; gap: 15px; }
+.speaker b { color: var(--border); font-size: 18px; }
+.speaker button { margin-top: 6px; }
+.staffFace, .adviserGrid img, .notesIcon { width: 34px; height: 34px; object-fit: cover; border-radius: 50%; vertical-align: middle; }
+.staffFace { margin-right: 6px; }
+.notesIcon { display: grid; place-items: center; background: var(--grid); font-size: 20px; }
+.speaker img, .speaker .notesIcon { width: 84px; height: 84px; border: 1px solid var(--coast); }
+#briefing blockquote { margin: 14px 0; padding-left: 12px; color: var(--border); border-left: 2px solid var(--amber); }
+#handovers { max-height: 160px; overflow-y: auto; }
+#adviserBadge { grid-row: 1 / 3; margin-right: 6px; align-self: center; }
+#adviserBadge img { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; }
+#globeScreen #openAdvisers:has(#adviserBadge:not([hidden])) { grid-template-columns: auto 1fr; border-color: var(--amber); }
+#openAdvisers .meta { white-space: normal; }
+@media (max-width: 640px) {
+  .adviserGrid { grid-template-columns: 1fr; gap: 8px; }
+  #subjects { grid-template-columns: repeat(2, 1fr); max-height: 152px; overflow-y: auto; }
+  .adviserCard .cardhead { flex-wrap: wrap; }
+}

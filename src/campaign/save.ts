@@ -1,3 +1,5 @@
+import { Advisers, newAdvisers, syncAdvisers, subjects, voices, voiceOf } from "./advisers";
+import { assignPortraits } from "../tactical/portraits";
 import { Politics, newPolitics } from "./politics";
 import { Region, newRegion } from "./region";
 import { Community, newCommunity, validateCommunity } from "./community";
@@ -54,6 +56,7 @@ export interface SavedCampaign {
   community?: Community;
   region?: Region;
   politics?: Politics;
+  advisers?: Advisers;
   survival?: Survival;
   localAid?: string;
   trust?: number;
@@ -76,6 +79,7 @@ export interface SavedCampaign {
 }
 
 export function toSave(c: Campaign): SavedCampaign {
+  if (c.staff.length || c.advisers.posts.combat) syncAdvisers(c);
   return {
     version: SAVE_VERSION,
     randomState: c.random.state,
@@ -87,6 +91,7 @@ export function toSave(c: Campaign): SavedCampaign {
     recovery: c.recovery,
     community: c.community,
     politics: c.politics,
+    advisers: c.advisers,
     region: { ...c.region, town: c.town },
     survival: c.survival,
     localAid: c.localAid,
@@ -248,7 +253,20 @@ export function restore(c: Campaign, data: SavedCampaign): void {
   // armour that was part of them becomes something they wear.
   for (const p of c.staff) c.wearInnate(p, settle(p));
   // Saves from before genders: everyone gets the one that goes with their name.
-  for (const p of c.staff) p.gender ??= genderFor(p.name);
+  for (const p of c.staff) {
+    p.gender ??= genderFor(p.name);
+    if (!p.voice || !voices.includes(p.voice)) p.voice = voiceOf({ ...p, voice: undefined });
+  }
+  assignPortraits(c.staff);
+  const saved = data.advisers;
+  c.advisers = newAdvisers();
+  if (saved) {
+    c.advisers.posts = saved.posts ?? {};
+    c.advisers.muted = saved.muted === true;
+    if (Array.isArray(saved.log)) c.advisers.log = saved.log.filter(h => h && subjects.includes(h.topic) && typeof h.message === "string").slice(0,40);
+    c.advisers.unread = Math.max(0, Math.min(saved.unread | 0, c.advisers.log.length));
+  }
+  if (c.staff.length || c.advisers.posts.combat) syncAdvisers(c);
   for (const k of c.candidates) k.gender ??= genderFor(k.name);
   for (const k of c.candidates) {
     if (k.attributes && k.skills) continue;

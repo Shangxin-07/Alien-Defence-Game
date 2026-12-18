@@ -11,6 +11,7 @@ import type { City } from "../geoscape/cities";
 import { daylightAt, solarTime } from "../geoscape/geo";
 import { adaptReads, adaptSquad } from "../tactical/adapt";
 import { readSquad } from "../tactical/aliens";
+import { assignFaces, FACES } from "../tactical/portraits";
 import { lightRead, roleArmour, rollForce, startAmbush, startPrologue } from "../tactical/prologue";
 import type { Profile } from "../tactical/attributes";
 import type { Stats } from "../tactical/rules";
@@ -159,16 +160,18 @@ export function playPrologue(host: FightHost): void {
   let prologue = startPrologue(city, seed);
   // They keep what they walked out with: whatever is left in their guns, their medikit, and what they were wearing.
   // Research and building come from their attributes; the campaign works those out when they join.
-  const enlist = (people: { name: string; role: string; gender?: Gender; profile?: Profile; stats: Stats; health: number; gear: Gear; deeds?: Deeds }[], fallen: CombatResult["fallen"] = []) =>
+  const enlist = (people: { id: number; name: string; role: string; gender?: Gender; profile?: Profile; stats: Stats; health: number; gear: Gear; deeds?: Deeds }[], fallen: CombatResult["fallen"] = []) => {
+    const faces = assignFaces(prologue.battle.humans);
     campaign.enlist(
       people.map((p) => ({
-        name: p.name, role: p.role, gender: p.gender, ...p.profile, stats: { ...p.stats, armour: 0 }, health: p.health,
+        name: p.name, role: p.role, gender: p.gender, portraitId: FACES.indexOf(faces.get(p.id)!), ...p.profile, stats: { ...p.stats, armour: 0 }, health: p.health,
         kit: { ...kitAfter(noKit(), p.gear), armour: roleArmour(p.role) },
         aptitude: 1, build: 1,
         deeds: p.deeds,
       })),
       fallen,
     );
+  };
   openCombat({
     prologue,
     cityMode: !!campaign.homeCity,

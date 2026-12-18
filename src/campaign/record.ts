@@ -13,6 +13,7 @@ export interface ServiceRecord {
   how: string;
   /** Fights fought, and how they ended for the squad. */
   fights: number;
+  treatments?: number;
   won: number;
   fled: number;
   /** Ambushes on runs that the team ran from instead of fighting. */
@@ -107,6 +108,7 @@ export function recordLines(r: ServiceRecord, today: number): string[] {
     lines.push(`${body.join(", ")}.`);
   }
   const jobs = (Object.entries(r.days) as [Job, number][]).filter(([, n]) => n).map(([j, n]) => `${n} day${n === 1 ? "" : "s"} ${j === "rest" ? "resting" : `on ${j}`}`);
+  if (r.treatments) jobs.push(`${r.treatments} treatments at base`);
   if (r.research) jobs.push(`${Math.round(r.research)} research points`);
   if (jobs.length) lines.push(`${jobs.join(", ")}.`);
   const out = [

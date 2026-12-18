@@ -29,6 +29,7 @@ import { armouryPanel } from "./ui/panels/armoury";
 import { recruitPanel } from "./ui/panels/recruit";
 import { scavengePanel } from "./ui/panels/scavenge";
 import { sightingsPanel } from "./ui/panels/sightings";
+import { adviserPanel } from "./ui/panels/advisers";
 import { staffPanel } from "./ui/panels/staff";
 import { communityPanel } from "./ui/panels/community";
 import { regionPanel } from "./ui/panels/region";
@@ -131,8 +132,17 @@ const regional = new Panel(regionPanel(host, () => {
   regional.hide();
   enterBase(campaign.bases[1]);
 }));
-const panels = [recruitPanel, armouryPanel, allocationPanel, staffPanel, techPanel].map((make) => new Panel(make(host)));
-panels.push(scavenging, sightings, trust, threats, recovery, community, regional);
+const staffWindow = new Panel(staffPanel(host));
+const advisers = new Panel(adviserPanel(host, id => {
+  advisers.hide();
+  staffWindow.show();
+  const row = $("staff-" + id);
+  row.querySelector("details")!.open = true;
+  row.scrollIntoView({ block: "center" });
+}));
+$("staffAdvisers").onclick = () => { staffWindow.hide(); advisers.show(); };
+const panels = [recruitPanel, armouryPanel, allocationPanel, techPanel].map((make) => new Panel(make(host)));
+panels.push(staffWindow, advisers, scavenging, sightings, trust, threats, recovery, community, regional);
 let surveying = false;
 let political = false;
 let layer: ReturnType<typeof politicalLayer> | undefined;
@@ -646,7 +656,7 @@ function frame(now: number) {
   const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
   last = now;
   requestAnimationFrame(frame);
-  if (screen.hidden || !$("recognition").hidden || saves.open || sightings.isOpen || trust.isOpen || threats.isOpen || recovery.isOpen || community.isOpen || regional.isOpen) {
+  if (screen.hidden || !$("recognition").hidden || saves.open || sightings.isOpen || trust.isOpen || threats.isOpen || recovery.isOpen || community.isOpen || regional.isOpen || advisers.isOpen) {
     if (clock.rate > 5) setRate(5);
     return;
   }
