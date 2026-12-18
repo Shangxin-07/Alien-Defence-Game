@@ -10,13 +10,22 @@ export function markStarted() {
 }
 
 function webglHelp(): string {
-  return `<p>Your browser would not give the game a 3D (WebGL) canvas, so the globe and battles cannot be drawn.
-Your saved campaign is untouched.</p>
-<ul>
+  const intro = `<p>Your browser would not give the game a 3D (WebGL 2) canvas, so the globe and battles cannot be drawn.
+Your saved campaign is untouched.</p>`;
+  if (/firefox/i.test(navigator.userAgent)) {
+    return intro + `<ul>
+<li>Quit Firefox completely (every window) and reopen it. Firefox can turn WebGL off after a graphics driver crash.</li>
+<li>Settings &rsaquo; General &rsaquo; Performance: tick "Use recommended performance settings", or tick "Use hardware acceleration when available". Restart Firefox.</li>
+<li>Open <code>about:support</code> and look under Graphics for WebGL 2 Driver Renderer. If it says blocked or disabled, the reason is listed there.</li>
+<li>Open <code>about:config</code>: <code>webgl.disabled</code> must be false. If your graphics card is blocklisted, setting <code>webgl.force-enabled</code> to true can bring it back.</li>
+<li>Updating the graphics driver, or trying another browser, confirms whether it is this browser.</li>
+</ul>`;
+  }
+  return intro + `<ul>
 <li>Close every tab of the game, then quit and restart the browser fully. Chrome and Edge turn WebGL off
 after the graphics driver crashes, until the browser restarts.</li>
 <li>Check that hardware acceleration is on (Chrome/Edge: Settings &rsaquo; System &rsaquo; "Use graphics acceleration when available").</li>
-<li>Open <code>chrome://gpu</code> (or <code>edge://gpu</code>) and look for "WebGL: Hardware accelerated". On Firefox, open <code>about:support</code> and check WebGL.</li>
+<li>Open <code>chrome://gpu</code> (or <code>edge://gpu</code>) and look for "WebGL2: Hardware accelerated".</li>
 <li>Try another browser to confirm, or update the graphics driver.</li>
 </ul>`;
 }
