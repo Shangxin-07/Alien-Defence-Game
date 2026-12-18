@@ -7,6 +7,21 @@ tracking contacts, building bases and managing the war) and **tactical combat** 
 See [Campaign progression and country liberation](docs/design/campaign-progression.md) for the
 planned expansion from one city to a global resistance network.
 
+## Field manual
+
+Open **Field manual** from City command or the Geoscape. The clock waits while you read.
+
+- **Advice** shows current calls and shortages first. Open a warning to take the
+  instructions into the relevant screen. Quiet a warning for the day, or mute reminders
+  and check the list when you choose. New calls and running out of food have their own alerts.
+- **First days** tracks six lessons in any order. Open Armoury and Local trust, start
+  staffed research, send a supply run, send scouts and respond to a call. You choose
+  the team and confirm every dispatch yourself. Pause the tutorial to hide suggestions.
+- **Reference** searches for all the words you type. Try “reaction TU”, “bleeding” or
+  “liberation”. Your current advisers introduce their subjects. Field notes cover absences.
+
+Progress, reminder settings and handover notifications are saved separately per campaign.
+
 ## City missions
 
 Check the call in **Sightings** before sending a team. A new city's first report is a

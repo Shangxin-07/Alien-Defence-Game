@@ -366,3 +366,27 @@ button:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
   #subjects { grid-template-columns: repeat(2, 1fr); max-height: 152px; overflow-y: auto; }
   .adviserCard .cardhead { flex-wrap: wrap; }
 }
+
+/* Field manual and contextual survivor advice */
+#globeScreen #openGuide { border-left: 3px solid var(--coast); }
+#openGuide .meta { white-space: normal; line-height: 1.35; }
+#openGuide .urgent { color: var(--border); }
+#globeScreen #openGuide:has(.urgent) { border-left-color: var(--amber); }
+#guideTabs { display: flex; flex-wrap: wrap; gap: 5px; margin: 14px 0; }
+#globeScreen #guideTabs button { flex: 1 1 auto; }
+#globeScreen #guideTabs [aria-pressed=true] { background: #15374a; color: var(--border); border-color: var(--amber); }
+#guideSearch { width: 100%; background: var(--void); color: var(--ink); border: 1px solid var(--line); padding: 10px; }
+#guideList article, .guideNote, #guideList details {
+  background: #0c202e; padding: 10px 14px; margin: 8px 0; border-left: 3px solid var(--line);
+}
+#guideList article.suggested, .guideNote { border-color: var(--amber); }
+#guideList article.finished { border-color: var(--coast); }
+#guideList summary { cursor: pointer; color: var(--coast); }
+.guideAuthor { display: flex; align-items: center; gap: 8px; margin: 5px 0; color: var(--border); }
+.guideAuthor img { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; }
+#guideList blockquote { color: var(--border); margin: 6px 0; font-style: italic; }
+#guideList p, .guideNote p { margin: 7px 0; line-height: 1.45; }
+#guideList button, .guideNote button { margin: 4px 6px 0 0; }
+#guideList { overflow-y: auto; max-height: 58vh; overscroll-behavior: contain; }
+#guideModal .card { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+#guideModal .cardhead { flex-wrap: wrap; }

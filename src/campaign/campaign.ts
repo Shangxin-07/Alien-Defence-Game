@@ -12,6 +12,7 @@ import { fixedSite } from "../missions";
 import { CALM_DAYS, newRecovery, REPAIR_COST, SERVICES } from "./recovery";
 import { AREAS, ThreatState, areaOf, assess, createThreat, incident, observe as observeArea } from "./threat";
 import { RECOGNITION_TRUST, MissionImpact, NEGLECT, TrustEntry, missionTrust, signed, standing } from "./trust";
+import { loadGuide } from "./guide";
 import { newAdvisers, voiceOf } from "./advisers";
 import { assignPortraits } from "../tactical/portraits";
 import { dailyCare } from "./care";
@@ -150,6 +151,7 @@ export class Campaign {
   region = newRegion(0);
   politics = newPolitics();
   advisers = newAdvisers();
+  guide = loadGuide();
 
   get town() {
     if (!this.sponsored || !this.homeCity || !this.bases.length) return undefined;

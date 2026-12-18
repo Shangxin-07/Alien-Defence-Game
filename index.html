@@ -33,6 +33,9 @@
         <div class="row"><span>Funds</span><span id="globeFunds">—</span></div>
         <button type="button" id="backToCity" class="go" hidden>City command</button>
         <div id="grantStatus" class="spoils" hidden></div>
+        <button type="button" id="openGuide" class="staffbtn">
+          <span class="name">Field manual</span><span class="meta" id="guideSummary"></span>
+        </button>
         <button type="button" id="openPolitics" hidden>Political map</button>
         <button id="openRegion" class="staffbtn" type="button" hidden>
           <span class="name">Regional operations</span><span class="meta" id="regionSummary"></span>
@@ -325,6 +328,22 @@
           <ul id="allocGaps" class="warnings"></ul>
           <div class="allocwrap"><table id="allocTable" class="alloc"></table></div>
           <p class="dim note">Tick what each person is for. <b>Preferred</b> people can still be sent anywhere, but every team list and send button warns you first. <b>Locked</b> people can't be picked for anything else, and their job at home follows the lock: someone locked only to work outside the base rests between trips. Anyone left on <b>Any job</b> goes wherever they're sent. Fights aren't a duty of their own: an ambush finds whoever is out on a run, and a sighting call is a hunt you choose to send people on.</p>
+        </div>
+      </div>
+
+      <div class="modal" id="guideModal" hidden>
+        <div class="card staffcard" role="dialog" aria-modal="true" aria-labelledby="guideTitle">
+          <div class="cardhead">
+            <h1 id="guideTitle">Field manual</h1>
+            <button id="closeGuide" type="button">Close</button>
+          </div>
+          <nav id="guideTabs" aria-label="Field manual sections">
+            <button id="guideAlerts">Advice</button>
+            <button id="guideTraining">First days</button>
+            <button id="guideLibrary">Reference</button>
+          </nav>
+          <input id="guideSearch" type="search" placeholder="Search topics, e.g. bleeding, TU, trust" aria-label="Search field manual" hidden>
+          <div id="guideList"></div>
         </div>
       </div>
 

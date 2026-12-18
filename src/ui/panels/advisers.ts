@@ -4,7 +4,7 @@ import { FACES } from "../../tactical/portraits";
 import { $, escape } from "../dom";
 import type { PanelSpec, Ui } from "../panel";
 
-function face(p?: Person) {
+export function face(p?: Person) {
   const src = FACES[p?.portraitId ?? -1];
   return src ? `<img src="${src}" alt="">` : '<span class="notesIcon" aria-hidden="true">✎</span>';
 }

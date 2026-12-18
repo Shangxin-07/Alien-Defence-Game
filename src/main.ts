@@ -29,6 +29,7 @@ import { armouryPanel } from "./ui/panels/armoury";
 import { recruitPanel } from "./ui/panels/recruit";
 import { scavengePanel } from "./ui/panels/scavenge";
 import { sightingsPanel } from "./ui/panels/sightings";
+import { guidePanel } from "./ui/panels/guide";
 import { adviserPanel } from "./ui/panels/advisers";
 import { staffPanel } from "./ui/panels/staff";
 import { communityPanel } from "./ui/panels/community";
@@ -132,6 +133,12 @@ const regional = new Panel(regionPanel(host, () => {
   regional.hide();
   enterBase(campaign.bases[1]);
 }));
+const guide = new Panel(guidePanel(host, (target, call, scout) => {
+  guide.hide();
+  if (target === "Sightings") sightings.show(call);
+  else if (target === "Scavenge") scavenging.show(scout ? "search" : campaign.places[0]?.id);
+  else $("open" + target).click();
+}));
 const staffWindow = new Panel(staffPanel(host));
 const advisers = new Panel(adviserPanel(host, id => {
   advisers.hide();
@@ -142,7 +149,7 @@ const advisers = new Panel(adviserPanel(host, id => {
 }));
 $("staffAdvisers").onclick = () => { staffWindow.hide(); advisers.show(); };
 const panels = [recruitPanel, armouryPanel, allocationPanel, techPanel].map((make) => new Panel(make(host)));
-panels.push(staffWindow, advisers, scavenging, sightings, trust, threats, recovery, community, regional);
+panels.push(staffWindow, advisers, guide, scavenging, sightings, trust, threats, recovery, community, regional);
 let surveying = false;
 let political = false;
 let layer: ReturnType<typeof politicalLayer> | undefined;
@@ -656,7 +663,7 @@ function frame(now: number) {
   const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
   last = now;
   requestAnimationFrame(frame);
-  if (screen.hidden || !$("recognition").hidden || saves.open || sightings.isOpen || trust.isOpen || threats.isOpen || recovery.isOpen || community.isOpen || regional.isOpen || advisers.isOpen) {
+  if (screen.hidden || !$("recognition").hidden || saves.open || sightings.isOpen || trust.isOpen || threats.isOpen || recovery.isOpen || community.isOpen || regional.isOpen || advisers.isOpen || guide.isOpen) {
     if (clock.rate > 5) setRate(5);
     return;
   }
@@ -664,6 +671,7 @@ function frame(now: number) {
   // A run in a fight holds the clock until the player deals with it.
   if (campaign.bases.length && !campaign.ambush && clock.rate) {
     clock.tick(dt);
+    const day = campaign.day;
     const waiting = campaign.openCalls[0]?.id;
     const count = campaign.calls.length;
     const done = campaign.advanceTo(clock.time, true);
@@ -674,7 +682,8 @@ function frame(now: number) {
       persist();
     }
     completed(done);
-    if (campaign.calls.length !== count || campaign.openCalls[0]?.id !== waiting) {
+    if (day !== campaign.day || campaign.calls.length !== count || campaign.openCalls[0]?.id !== waiting) {
+      guide.refresh();
       sightings.refresh();
       if (campaign.homeCity) refreshBases();
     }
