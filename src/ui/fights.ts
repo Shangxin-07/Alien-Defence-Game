@@ -12,7 +12,7 @@ import { daylightAt, solarTime } from "../geoscape/geo";
 import { adaptReads, adaptSquad } from "../tactical/adapt";
 import { readSquad } from "../tactical/aliens";
 import { assignFaces, FACES } from "../tactical/portraits";
-import { lightRead, roleArmour, rollForce, startAmbush, startPrologue } from "../tactical/prologue";
+import { roleArmour, rollForce, startAmbush, startPrologue } from "../tactical/prologue";
 import type { Profile } from "../tactical/attributes";
 import type { Stats } from "../tactical/rules";
 import { $, escape } from "./dom";
@@ -76,7 +76,7 @@ export function ambushDialog(host: FightHost): { check(): void } {
     const city = campaign.fightCity(run.team);
     const light = daylightAt(city, campaign.time);
     if (run.area !== undefined) reads.unshift(`${AREAS[run.area]} · Estimated activity ${campaign.assessment(run.area).label}`);
-    reads.unshift(`${solarTime(city.lon, campaign.time)} local in ${city.name}. ${lightRead(light)}`);
+    reads.unshift(`${solarTime(city.lon, campaign.time)} local in ${city.name} · ${light}`);
     $("ambushBody").innerHTML = `<p>${intro}</p>
       <ul class="reads">${reads.map((r) => `<li>${escape(r)}</li>`).join("")}</ul>
       <ul>${team.map((p) => `<li><b>${escape(p.name)}</b> <span class="dim">${escape(p.role)}, ${p.health}/${p.stats.health} HP, ${escape(describeKit(p.kit ?? noKit()))}</span>${campaign.kitWarnings(p).length ? `<div class="warn">⚠ ${escape(campaign.kitWarnings(p).join("; "))}</div>` : ""}</li>`).join("")}</ul>

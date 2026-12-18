@@ -1,3 +1,4 @@
+import { recoveryVisible } from "../../campaign/firstWeek";
 import { CALM_DAYS, DELIVERY_DAYS, REPAIR_COST, SERVICES, serviceStatus } from "../../campaign/recovery";
 import { MAX_TEAM } from "../../campaign/scavenge";
 import { AREAS } from "../../campaign/threat";
@@ -29,7 +30,7 @@ export function recoveryPanel(ui: Ui, help: (area: number) => void): PanelSpec {
     $("recoveryTitle").textContent = c.homeCity?.name + " · City recovery";
     $("recoveryBrief").textContent = c.openServices === AREAS.length
       ? "All six neighbourhoods are supporting the resistance. Keep the streets safe to maintain deliveries."
-      : c.openServices + "/" + AREAS.length + " services open · Make contact by winning a fight or completing a patrol. After " + CALM_DAYS + " quiet days, help residents rebuild.";
+      : c.openServices + "/" + AREAS.length + " services open";
     $("serviceGrid").replaceChildren(...SERVICES.map((service, i) => {
       const state = c.recovery[i];
       const b = document.createElement("button");
@@ -66,7 +67,7 @@ export function recoveryPanel(ui: Ui, help: (area: number) => void): PanelSpec {
       const risk = c.recovery.filter(r => r.warning).length;
       const ready = c.recovery.filter(r => serviceStatus(r) === "Ready").length;
       const out = c.runs.filter(r => r.patrol).length;
-      summaryButton("openRecovery", "recoverySummary", !!c.homeCity && !!c.bases.length,
+      summaryButton("openRecovery", "recoverySummary", recoveryVisible(c),
         c.openServices + "/" + AREAS.length + " open" + (risk ? " · " + risk + " at risk" : ready ? " · " + ready + " ready" : out ? " · " + out + " out" : ""), !!risk);
     },
   };

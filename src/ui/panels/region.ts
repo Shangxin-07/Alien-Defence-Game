@@ -51,16 +51,17 @@ export function regionPanel(ui: Ui, locate: () => void, enter: () => void): Pane
     $("branchBenefit").textContent = "A team stationed here arrives in " + duration(LOCAL_HOURS) + " and earns " +
       money(RAPID_GRANT) + " for each successful rapid response. Both bases share funds and stores.";
     const survey = c.survey(town, true);
-    $("branchStatus").textContent = branch ? "Transfer people in Staff & research or hire here through Recruitment." :
+    $("branchStatus").textContent = branch ? "Base established" :
       money(c.funds) + " available" + (region.agreement && survey.reason ? " · " + survey.reason : "");
     branchAction.textContent = branch ? "Open base" : "Establish · " + money(survey.cost);
     branchAction.disabled = !branch && !!survey.reason;
 
     const mission = MISSIONS[region.kind];
     $("requestTitle").textContent = run ? "Convoy dispatched" : wait > 0 ? "Next request in " + wait + "d" : mission.name + " · Transit depot";
+    $("regionRules").textContent = "Council transport is provided. Requests stay open until dispatch. After a successful mission the next request arrives in " + REQUEST_DAYS + " days. Transfer people in Staff & research or hire through Recruitment.";
     $("requestBrief").textContent = run ? teamNames(c, run.team) + " · " + duration((run.arrive! - c.time) / HOUR_MS) + " to arrival. Close to resume time." :
       wait > 0 ? "Town contacts are checking the route. Home city calls continue." :
-      mission.objective + " Council transport is provided. The request stays open until dispatch. Successful missions are followed by another request in " + REQUEST_DAYS + " days.";
+      mission.objective;
     const waiting = !!run || wait > 0;
     $("departureOptions").hidden = !branch || waiting;
     $("regionalTeam").hidden = $("regionalDispatch").hidden = waiting;

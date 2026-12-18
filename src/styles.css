@@ -395,3 +395,33 @@ button:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
 .relationships summary { color: var(--coast); cursor: pointer; }
 .relationships > div { display: flex; align-items: center; padding: 6px 0; border-top: 1px solid var(--line); }
 .relationships strong { color: var(--border); }
+
+/* Help opens over the active screen, including the shelter and saves dialogs. */
+#contextHelp {
+  width: min(33rem, 90vw);
+  max-height: 84dvh;
+  padding: 0;
+  background: #081723;
+  color: var(--ink);
+  border: 1px solid var(--coast);
+  box-shadow: 0 18px 54px #000a;
+  font: 14px/1.55 var(--mono);
+}
+#contextHelp[open] { display: flex; flex-direction: column; }
+#contextHelp::backdrop { background: #020912b8; }
+#contextHelp header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 12px 18px; border-bottom: 1px solid var(--line); gap: 12px;
+}
+#helpHeading { font: bold 16px var(--display); color: var(--amber); margin: 0; }
+#helpContent { padding: 0 18px 14px; overflow: auto; overscroll-behavior: contain; touch-action: pan-y; }
+#helpContent details { border-top: 1px solid var(--line); padding: 9px 0; }
+#helpContent summary { color: var(--coast); cursor: pointer; }
+#helpContent li { margin-block: 6px; }
+#contextHelp button, #contextHelp select {
+  color: var(--ink); border: 1px solid var(--line); background: var(--ocean);
+  padding: 6px 12px; cursor: pointer; font: inherit;
+}
+#contextHelp button:hover { border-color: var(--coast); }
+#globeScreen .cardhead:has([data-help]) { flex-wrap: wrap; gap: 6px; }
+#globeScreen .cardhead [data-help] { margin-left: auto; color: var(--coast); }

@@ -15,12 +15,20 @@ uses the current squad to explain controls as you play. Use **Next tip** to move
 turning and reserving a shot can advance the tips in any order. You can still withdraw,
 retry or skip the prologue.
 
+Open **Field help** from a briefing or in combat for movement, rescue rules and
+camera settings. Before starting the prologue, expand **Debug · Scenario testing**
+inside Field help to change the district. This regenerates the battlefield.
+Campaign panels have a **Help** button for their own rules. Close the dialog or
+press Escape to return to your current selection.
+
 After the first night, **Establish base** is the only city action. Founding is free.
-The shelter opens with **Operations**. Start **First days** there, or choose an activity
+The shelter opens with **Operations**. Start **First Week** there, or choose an activity
 and a destination on the paused map. Cancelling returns to planning. Selecting a site
 opens the team screen and does not dispatch anyone. The usual city shortcuts remain
-available after founding. If Sightings is empty, wait up to one day at a time and
-check the food readout between waits.
+available after founding. Construction and scavenging are always on the desk. Scout
+and staff controls appear as the team needs them, or after two days. Answer a call
+appears only for a live report. Use **Radio & vehicles** to check returning teams,
+repair cars or wait up to one day. Check the food readout between waits.
 
 ## Survivor relationships
 
@@ -42,9 +50,11 @@ Open **Field manual** from City command or the Geoscape. The clock waits while y
 - **Advice** shows current calls and shortages first. Open a warning to take the
   instructions into the relevant screen. Quiet a warning for the day, or mute reminders
   and check the list when you choose. New calls and running out of food have their own alerts.
-- **First days** tracks six lessons in any order. Open Armoury and Local trust, start
-  staffed research, send a supply run, send scouts and respond to a call. You choose
-  the team and confirm every dispatch yourself. Pause the tutorial to hide suggestions.
+- **First Week** suggests one lesson at a time. Check kit and stores, finish a supply run,
+  convert the front building, start staffed research, scout and handle a call. Review
+  Local trust after a response, then choose tomorrow’s priority from the shelter report.
+  The guide remembers work done early. Trips count on resolution even after a retreat.
+  Pause anytime. There is no seven-day deadline.
 - **Reference** searches for all the words you type. Try “reaction TU”, “bleeding” or
   “liberation”. Your current advisers introduce their subjects. Field notes cover absences.
 
@@ -53,7 +63,11 @@ Progress, reminder settings and handover notifications are saved separately per 
 ## City missions
 
 Check the call in **Sightings** before sending a team. A new city's first report is a
-standard sighting. The second is **Last bus out**. After that, calls rotate in shuffled groups.
+standard sighting. The first week brings at most one report. The daily chance starts
+at 4% after the first midnight and rises to 32% by the end of the week, then reaches
+40% after 15 days. Daily trip and patrol risks start at 40% of normal and return
+to normal on the seventh midnight. Trip estimates account for each day separately.
+The second is **Last bus out**. After that, calls rotate in shuffled groups.
 
 - **Last bus out** brings overwhelming opposition. Move alongside civilians, then give them
   time to board. Rescuers must be conscious on the turquoise pickup tiles when the bus
@@ -71,7 +85,8 @@ Sightings, raids and investigations can go cold earlier.
 
 ## City recovery
 
-After founding the shelter, open **City recovery** or choose **Recovery** in a neighbourhood's
+**City recovery** appears after a scouting trip or response, when a contacted area
+begins recovering, or after a week. You can also choose **Recovery** in a neighbourhood's
 threat report. A victory or a quiet one-day patrol establishes contact. Keep activity low for
 three consecutive days, then invest three scrap. Prioritise the kitchen for food, the clinic
 for medicine or the salvage yard for spare parts. The other districts supply fuel, chemicals

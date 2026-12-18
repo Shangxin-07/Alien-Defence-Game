@@ -83,7 +83,8 @@ export function communityPanel(ui: Ui): PanelSpec {
       PROJECT_DAYS + " days citywide", c.dutyWarnings("community", team()));
     for (const update of cards) update();
     const target = AREAS.find((_, i) => c.communityReady(i));
-    $("autoNoteCommunity").textContent = "Manual deliveries go to the selected area. Automatic deliveries " +
+    $("autoNoteCommunity").textContent = "Automatic deliveries · " + (target ?? "Waiting for a safe area");
+    $("aidRules").textContent = "Manual deliveries go to the selected area. Automatic deliveries " +
       (target ? "go to " + target : "wait for a safe area") + " using surplus from farms, kitchens and clinics after daily needs. " +
       "One parcel of each type every " + DONATION_DAYS + " days citywide. Reserves include dependants, medical promises and kit refills.";
   }

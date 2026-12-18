@@ -453,7 +453,7 @@
   letter-spacing: .06em;
 }
 #skipCinema:hover, #skipCinema:focus-visible { color: var(--amber); border-color: currentColor; }
-.modal .scene-options {
+#contextHelp .scene-options {
   display: flex;
   flex-wrap: wrap;
   gap: 5px 16px;

@@ -13,7 +13,8 @@ import { CALM_DAYS, newRecovery, REPAIR_COST, SERVICES } from "./recovery";
 import { AREAS, ThreatState, areaOf, assess, createThreat, incident, observe as observeArea } from "./threat";
 import { RECOGNITION_TRUST, MissionImpact, NEGLECT, TrustEntry, missionTrust, signed, standing } from "./trust";
 import { Bonds, share, sharedShifts } from "./bonds";
-import { loadGuide } from "./guide";
+import { streetPressure } from "./firstWeek";
+import { complete, loadGuide } from "./guide";
 import { newAdvisers, voiceOf } from "./advisers";
 import { assignPortraits } from "../tactical/portraits";
 import { dailyCare } from "./care";
@@ -1072,6 +1073,10 @@ export class Campaign {
       this.quartermaster();
       return;
     }
+    // Debrief even if a trip turned back, found nothing or lost the team.
+    if (run.call) complete(this, "respond");
+    else if (run.search) complete(this, "scout");
+    else if (run.place !== undefined) complete(this, "supplies");
     if (!run.ambush && fraction > 0) share(this, run.team, "runs");
     const kept = emptySupplies();
     addSupplies(kept, run.loot, fraction);
@@ -1168,9 +1173,10 @@ export class Campaign {
       this.rec(p).daysOut++;
       if (!run.recruit && !run.repair) this.improve(p, RUN_DAY, `run:${run.id}`);
     }
+    const pressure = this.homeCity ? streetPressure(this.day) : 1;
     if (run.patrol && run.area !== undefined) {
       const area = run.area;
-      if (this.rand() < .15 + this.threat.areas[area].activity / 160) {
+      if (this.rand() < pressure * (.15 + this.threat.areas[area].activity / 160)) {
         run.ambush = true;
         this.news.push(AREAS[area] + " patrol spotted an alien");
       } else {
@@ -1181,7 +1187,7 @@ export class Campaign {
       }
       return;
     }
-    if (this.rand() < dayRisk(run.site, size, this.watch(run.team))) {
+    if (this.rand() < pressure * dayRisk(run.site, size, this.watch(run.team))) {
       // The existing run odds cover all trouble. More activity shifts accidents towards ambushes.
       const accidentShare = run.area === undefined ? .5 : .75 - this.threat.areas[run.area].activity / 200;
       if (this.rand() < accidentShare) {

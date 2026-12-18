@@ -68,7 +68,7 @@ export function recruitPanel(ui: Ui): PanelSpec {
       });
       list.appendChild(li);
     }
-    if (!campaign.candidates.length) list.innerHTML = `<li class="dim">No offers yet. Answer sightings and rescue civilians in battle to find volunteers.</li>`;
+    if (!campaign.candidates.length) list.innerHTML = `<li class="dim">No offers yet.</li>`;
 
     const pledges = $("pledgeList");
     pledges.replaceChildren();
@@ -85,6 +85,7 @@ export function recruitPanel(ui: Ui): PanelSpec {
     }
     if (!campaign.pledges.length) pledges.innerHTML = `<li class="dim">No promises to keep.</li>`;
 
+    $("recruitStatus").textContent = campaign.trust < 0 ? "Recruitment suspended · Distrusted" : "Local trust · " + campaign.trust;
     $("recruitNote").textContent = campaign.trust < 0 ? "No new volunteers while Distrusted. See Local trust for ways to help." : `Rescued civilians may volunteer. Each new recruit needs food every day. At ${WALK_IN_TRUST} local trust, people may also approach you with requests. You have ${campaign.trust} trust.`;
   }
 

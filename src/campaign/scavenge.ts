@@ -1,3 +1,4 @@
+import { streetPressure } from "./firstWeek";
 import type { Call, Travel } from "./sightings";
 
 /**
@@ -192,7 +193,13 @@ export const teamRisk = (size: number) => 0.55 + 0.15 * size;
 export const dayRisk = (site: SiteId, size: number, watch = 1) => Math.min(0.9, SITES[site].danger * teamRisk(size) * watch);
 
 /** Chance a whole run gets home without trouble. */
-export const cleanChance = (site: SiteId, size: number, days: number, watch = 1) => (1 - dayRisk(site, size, watch)) ** days;
+export function cleanChance(site: SiteId, size: number, days: number, watch = 1, cityDay?: number) {
+  const risk = dayRisk(site, size, watch);
+  if (cityDay === undefined) return (1 - risk) ** days;
+  let clean = 1;
+  for (let i = 1; i <= days; i++) clean *= 1 - risk * streetPressure(cityDay + i);
+  return clean;
+}
 
 export interface Run {
   transferTo?: number;

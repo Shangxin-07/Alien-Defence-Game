@@ -1,3 +1,4 @@
+import { recoveryVisible } from "../../campaign/firstWeek";
 import { AREAS, areaOf } from "../../campaign/threat";
 import { standing } from "../../campaign/trust";
 import { $, escape } from "../dom";
@@ -42,7 +43,7 @@ export function threatPanel(ui: Ui, scout: (area: number) => void, answer: (id: 
         const service = document.createElement("button");
         service.textContent = "Recovery";
         service.onclick = () => recover(i);
-        button.after(service);
+        if (recoveryVisible(c)) button.after(service);
         if (call) {
           const respond = document.createElement("button");
           respond.textContent = "Sighting";

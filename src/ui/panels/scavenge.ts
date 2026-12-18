@@ -136,7 +136,7 @@ export function scavengePanel(ui: Ui): PanelSpec {
     fillTeam($("teamList"), campaign, { team: runTeam, duty, max: searching ? MAX_SEARCHERS : MAX_TEAM, showKit: true, changed: draw });
     const reason = searching && runTeam.size > MAX_SEARCHERS ? `No more than ${MAX_SEARCHERS} searching at once` : campaign.checkRun(runSite, [...runTeam], runDays);
     const kind = searching ? "search" : campaign.findPlace(runSite)!.kind;
-    sendState("sendRun", "runOdds", "Send them", reason, `${Math.round(cleanChance(kind, runTeam.size, runDays, campaign.watch([...runTeam])) * 100)}% chance of getting back without trouble`, campaign.dutyWarnings(runSite, [...runTeam]));
+    sendState("sendRun", "runOdds", "Send them", reason, `${Math.round(cleanChance(kind, runTeam.size, runDays, campaign.watch([...runTeam]), campaign.homeCity ? campaign.day : undefined) * 100)}% chance of getting back without trouble`, campaign.dutyWarnings(runSite, [...runTeam]));
   }
 
   $("sendRun").addEventListener("click", () => {

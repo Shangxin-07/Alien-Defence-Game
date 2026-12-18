@@ -21,7 +21,7 @@
           <small>First objective · Find safety</small>
           <h2>Establish your first base</h2>
           <p id="shelterStory"></p>
-          <p>Claim the hidden shelter for free. This is where you’ll regroup, build rooms and plan trips into the city.</p>
+          <button type="button" data-help="shelterHelp">Help</button><div hidden id="shelterHelp" data-title="Your first shelter"><p>Claim the hidden shelter for free. This is where you’ll regroup, build rooms and plan trips into the city.</p></div>
           <button class="go" id="claimShelter">Establish base</button>
         </section>
         <div id="mapOrder" hidden><strong id="orderTitle"></strong><span id="orderHelp"></span><button id="cancelOrder">Cancel</button></div>
@@ -32,12 +32,12 @@
         <h2 id="commandScope">Global defence network</h2>
         <div id="origin" hidden>
           <label>Home city <select id="originCity"><option value="">Select a city</option></select></label>
-          <p>Drag to rotate, scroll to zoom or use the city list. Your first fight and shelter will be here. You’ll stay local until you earn 40 trust.</p>
+
           <label>Survival <select id="survival"></select></label>
           <p id="survivalHint"></p>
-          <p>Survival sets your starting stores and scouting odds. Each person eats one food a day. Choose Supported for more breathing room.</p>
+
           <label><input type="checkbox" id="teachOpening" checked> Guide me through the first night</label>
-          <p>Start without funding. Rescue civilians to find volunteers and earn local government support.</p>
+          <button type="button" data-help="originHelp">Help</button><div hidden id="originHelp" data-title="Choosing a home city"><p>Drag to rotate, scroll to zoom or use the city list. Your first fight and shelter will be here. You’ll stay local until you earn 40 trust.</p><p>Survival sets your starting stores and scouting odds. Each person eats one food a day. Choose Supported for more breathing room.</p><p>Start without funding. Rescue civilians to find volunteers and earn local government support.</p></div>
           <button type="button" class="go" id="beginCity" disabled>Start prologue</button>
         </div>
         <div class="row"><span>Funds</span><span id="globeFunds">—</span></div>
@@ -71,7 +71,7 @@
           <span class="meta" id="recruitSummary">—</span>
         </button>
         <button id="openSightings" class="staffbtn" type="button" hidden>
-          <span class="name">Sightings</span>
+          <span class="name" id="sightingLabel">Sightings</span>
           <span class="meta" id="sightingSummary">—</span>
         </button>
         <button id="openArmoury" class="staffbtn" type="button" hidden>
@@ -139,7 +139,7 @@
         <div class="row"><span>Terrain</span><span id="terrain">—</span></div>
         <div class="row"><span>Territory</span><span id="territory">—</span></div>
         <div class="survey" id="survey" aria-live="polite" hidden></div>
-        <div class="hint" id="globeHint">Drag to spin. Scroll or pinch to zoom. Zoom in to see bloc borders. Click to survey a site.</div>
+        <div id="globeHint"><button type="button" data-help="globeHelp">Map help</button><div hidden id="globeHelp" data-title="Geoscape"><p>Drag to spin. Scroll or pinch to zoom. Zoom in to see bloc borders. Click to survey a site.</p></div></div>
       </section>
 
       <section class="hud br">
@@ -155,7 +155,7 @@
 
       <div class="modal" id="recoveryModal" hidden>
         <div class="card staffcard" role="dialog" aria-modal="true" aria-labelledby="recoveryTitle">
-          <div class="cardhead"><h1 id="recoveryTitle">City recovery</h1><button id="closeRecovery" type="button">Close</button></div>
+          <div class="cardhead"><h1 id="recoveryTitle">City recovery</h1><button type="button" data-help="RecoveryHelp">Help</button> <button id="closeRecovery" type="button">Close</button></div>
           <p id="recoveryBrief"></p>
           <div id="serviceGrid"></div>
           <section id="serviceDetail">
@@ -165,22 +165,22 @@
           </section>
           <button id="areaService" type="button">Community service</button>
           <h2 id="patrolTitle"></h2>
-          <p class="dim note">A quiet patrol lowers activity a little. If you encounter an alien, kill or capture it to help the neighbourhood. Answer distress calls separately.</p>
+          <div hidden id="RecoveryHelp" data-title="City recovery"><p>Win a fight or complete a quiet patrol to make contact. After three quiet days you can restore the local service.</p><p>A quiet patrol lowers activity a little. If you encounter an alien, kill or capture it to help the neighbourhood. Answer distress calls separately.</p></div>
           <ul id="patrolTeam" class="people"></ul>
           <div class="sendrow"><span id="patrolOdds"></span><button id="sendPatrol" class="go" type="button">Send patrol</button></div>
         </div>
       </div>
       <div class="modal" id="threatModal" hidden>
         <div class="card staffcard" role="dialog" aria-modal="true" aria-labelledby="threatTitle">
-          <div class="cardhead"><h1 id="threatTitle">Threat reports</h1><button id="closeThreat" type="button">Close</button></div>
+          <div class="cardhead"><h1 id="threatTitle">Threat reports</h1><button type="button" data-help="ThreatHelp">Help</button> <button id="closeThreat" type="button">Close</button></div>
           <p id="threatBrief"></p>
           <div id="threatGrid"></div>
-          <p class="note">Ranges are estimates. Reports go stale after four days and lose their rating after ten. Higher activity means more sightings and a greater share of incidents involving aliens.</p>
+          <div hidden id="ThreatHelp" data-title="Threat reports"><p>Ranges are estimates. Reports go stale after four days and lose their rating after ten. Higher activity means more sightings and a greater share of incidents involving aliens.</p></div>
         </div>
       </div>
       <div class="modal" id="regionModal" hidden>
         <div class="card staffcard" role="dialog" aria-modal="true" aria-labelledby="regionTitle">
-          <div class="cardhead"><h1 id="regionTitle">Regional operations</h1><button id="closeRegion" type="button">Close</button></div>
+          <div class="cardhead"><h1 id="regionTitle">Regional operations</h1><button type="button" data-help="RegionHelp">Help</button> <button id="closeRegion" type="button">Close</button></div><div hidden id="RegionHelp" data-title="Regional operations"><p id="regionRules"></p></div>
           <div id="regionRoute"></div>
           <div class="sendrow"><span id="regionalIntel"></span><button type="button" id="locateTown">View on Geoscape</button></div>
           <p id="regionalReport"></p>
@@ -203,16 +203,16 @@
           <p id="contactCity"></p>
           <p>“When our neighbours called, your people showed up. We want to back your team. You decide where the money does the most good.”</p>
           <div id="grantTerms"></div>
-          <p>Buy supplies at fixed prices in Scavenging or hire specialists in Recruitment. Open Regional operations to answer a nearby town’s request for help and earn a second base.</p>
+          <button type="button" data-help="recognitionHelp">Help</button><div hidden id="recognitionHelp" data-title="Government support"><p>Buy supplies at fixed prices in Scavenging or hire specialists in Recruitment. Open Regional operations to answer a nearby town’s request for help and earn a second base.</p></div>
           <div class="actions"><button id="reviewSupplies" type="button">Review supplies</button><button type="button" id="continueCity" class="go">Return to city</button></div>
         </div>
       </div>
       <div class="modal" id="communityModal" hidden>
         <div class="card staffcard" role="dialog" aria-modal="true" aria-labelledby="communityTitle">
-          <div class="cardhead"><h1 id="communityTitle">Community service</h1><button id="closeCommunity" type="button">Close</button></div>
+          <div class="cardhead"><h1 id="communityTitle">Community service</h1><button type="button" data-help="CommunityHelp">Help</button> <button id="closeCommunity" type="button">Close</button></div>
           <p id="communityStanding"></p>
           <div id="aidAreas"></div>
-          <p class="dim note">Make contact and keep an area quiet for three days. Active incidents and service warnings pause local aid.</p>
+          <div hidden id="CommunityHelp" data-title="Community service"><p id="aidRules"></p><p>Make contact and keep an area quiet for three days. Active incidents and service warnings pause local aid.</p></div>
           <section id="localProject">
             <h2 id="projectTitle"></h2>
             <div class="sendrow"><select id="aidWorker" aria-label="Community worker"></select><button id="sendWorker" type="button" class="go">Send worker</button></div>
@@ -226,14 +226,14 @@
       </div>
       <div class="modal" id="trustModal" hidden>
         <div class="card staffcard" role="dialog" aria-modal="true" aria-labelledby="trustTitle">
-          <div class="cardhead"><h1 id="trustTitle">Local trust</h1><button id="closeTrust" type="button">Close</button></div>
+          <div class="cardhead"><h1 id="trustTitle">Local trust</h1><button type="button" data-help="TrustHelp">Help</button> <button id="closeTrust" type="button">Close</button></div>
           <h2 id="trustStanding"></h2>
           <div id="trustScale"></div>
           <p id="trustEffect"></p>
           <div id="sponsorProgress"><b id="sponsorGoal"></b><progress id="trustProgress" aria-label="Trust towards government recognition"></progress></div>
           <button type="button" id="openCommunity" class="staffbtn"><span class="name">Community service</span><span class="meta" id="communitySummary"></span></button>
           <button id="helpNeighbours" type="button" hidden>Relay shelter requests (+1 trust)</button>
-          <p class="dim note">Answering a call, clearing the threat and each rescue earn one point apiece. Each civilian killed by aliens costs one point. Ignoring a reachable call costs two.</p>
+          <div hidden id="TrustHelp" data-title="Local trust"><p>Answering a call, clearing the threat and each rescue earn one point apiece. Each civilian killed by aliens costs one point. Ignoring a reachable call costs two.</p></div>
           <h2>Recent reports</h2>
           <ul id="trustHistory" class="people"></ul>
         </div>
@@ -242,7 +242,7 @@
         <div class="card staffcard" role="dialog" aria-modal="true" aria-labelledby="scavengeTitle">
           <div class="cardhead">
             <h1 id="scavengeTitle">Scavenging</h1>
-            <button id="closeScavenge" type="button">Close</button>
+            <button type="button" data-help="ScavengeHelp">Help</button> <button id="closeScavenge" type="button">Close</button>
           </div>
           <div id="supplyRows"></div>
           <h2 id="marketTitle">Black market</h2>
@@ -257,7 +257,7 @@
           <h2>Who goes</h2>
           <ul id="teamList" class="people"></ul>
           <div class="sendrow"><span id="runOdds" class="dim"></span><button id="sendRun" class="go" type="button">Send them</button></div>
-          <p class="dim note">Everyone eats a unit of food a day. Hungry people work at half pace and stop healing, and after a few hungry days they start to leave. Medicine goes to whoever is too hurt to work and heals them faster. Scrap pays for rooms before money does, at $10k a unit. Every place holds a fixed amount; a bigger team empties it faster but gets no more out of it, and once it's picked clean it's gone. Searching turns up new places, usually smaller ones. Small teams are harder to spot, but a lone scavenger who meets an alien is on their own. The black market sells for cash; every lot you buy pushes its price up, and it takes weeks to settle back. A hydroponic farm feeds five a day, but it needs a lift, power and 12 days to bring in its first crop.</p>
+          <div hidden id="ScavengeHelp" data-title="Scavenging"><p>Everyone eats a unit of food a day. Hungry people work at half pace and stop healing, and after a few hungry days they start to leave. Medicine goes to whoever is too hurt to work and heals them faster. Scrap pays for rooms before money does, at $10k a unit. Every place holds a fixed amount; a bigger team empties it faster but gets no more out of it, and once it's picked clean it's gone. Searching turns up new places, usually smaller ones. Small teams are harder to spot, but a lone scavenger who meets an alien is on their own. The black market sells for cash; every lot you buy pushes its price up, and it takes weeks to settle back. A hydroponic farm feeds five a day, but it needs a lift, power and 12 days to bring in its first crop.</p></div>
         </div>
       </div>
 
@@ -265,7 +265,7 @@
         <div class="card staffcard" role="dialog" aria-modal="true" aria-labelledby="recruitTitle">
           <div class="cardhead">
             <h1 id="recruitTitle">Recruitment</h1>
-            <button id="closeRecruit" type="button">Close</button>
+            <button type="button" data-help="RecruitHelp">Help</button> <button id="closeRecruit" type="button">Close</button>
           </div>
           <section id="paidHiring" hidden>
             <h2>Government recruitment</h2>
@@ -276,7 +276,8 @@
           <ul id="candidateList" class="people"></ul>
           <h2>Promises</h2>
           <ul id="pledgeList" class="people"></ul>
-          <p class="dim note" id="recruitNote"></p>
+          <p id="recruitStatus"></p>
+          <div hidden id="RecruitHelp" data-title="Recruitment"><p id="recruitNote"></p></div>
         </div>
       </div>
 
@@ -284,22 +285,24 @@
         <div class="card staffcard" role="dialog" aria-modal="true" aria-labelledby="sightingTitle">
           <div class="cardhead">
             <h1 id="sightingTitle">Sightings</h1>
-            <button id="closeSightings" type="button">Close</button>
+            <button type="button" data-help="SightingsHelp">Help</button> <button id="closeSightings" type="button">Close</button>
           </div>
           <h2>Calls</h2>
           <button id="waitCall" hidden>Wait up to one day for a call</button>
           <ul id="callList" class="projects"></ul>
+          <section id="responseControls" hidden>
           <h2>How to get there</h2>
           <div class="seg" id="callTravel"></div>
           <h2>Who goes</h2>
           <ul id="callTeamList" class="people"></ul>
           <div class="sendrow"><span id="callOdds" class="dim"></span><button id="sendCall" class="go" type="button">Go</button></div>
+          </section>
           <h2>Out now</h2>
           <ul id="responseList" class="people"></ul>
           <h2>Vehicles</h2>
           <ul id="vehicleList" class="people"></ul>
           <div class="sendrow"><span id="repairOdds" class="dim"></span><button id="startRepair" type="button">Fix up a car</button></div>
-          <p class="dim note">With no radar, aliens are found because someone saw one and got word to you. Calls expire after 8 hours. Evacuations and infestations stay in place until then. Other trails can go cold sooner. Walking covers 5 km an hour; a car covers 40 but burns a unit of fuel every 8 km, there and back. Fixing up an abandoned car takes scrap for parts and your handiest people for days. Win and you bring home the body or the alien, scrap off its kit, and a little goodwill.</p>
+          <div hidden id="SightingsHelp" data-title="Calls and transport"><p>Waiting advances to the next day or an interruption. Everyone still eats and works.</p><p>With no radar, aliens are found because someone saw one and got word to you. Calls expire after 8 hours. Evacuations and infestations stay in place until then. Other trails can go cold sooner. Walking covers 5 km an hour; a car covers 40 but burns a unit of fuel every 8 km, there and back. Fixing up an abandoned car takes scrap for parts and your handiest people for days. Win and you bring home the body or the alien, scrap off its kit, and a little goodwill.</p></div>
         </div>
       </div>
 
@@ -318,7 +321,7 @@
         <div class="card staffcard" role="dialog" aria-modal="true" aria-labelledby="armouryTitle">
           <div class="cardhead">
             <h1 id="armouryTitle">Armoury</h1>
-            <button id="closeArmoury" type="button">Close</button>
+            <button type="button" data-help="ArmouryHelp">Help</button> <button id="closeArmoury" type="button">Close</button>
           </div>
           <h2>Stores</h2>
           <div id="storeRows"></div>
@@ -326,7 +329,7 @@
           <ul id="armouryWarnings" class="warnings"></ul>
           <h2>Loadouts</h2>
           <ul id="loadoutList" class="people loadouts"></ul>
-          <p class="dim note">Nobody packs their own bag. Each person asks for a loadout, and the quartermaster fills it from the stores in the order people are listed, as soon as anything changes. People who are out keep what they took with them. All ammunition fits all guns for now: a clip fills any magazine. At home a part-used magazine is swapped for a full one and the rounds go back in the stores. In a fight, reloading drops whatever was left in the old clip. Energy weapons take no clips, but every shot heats them, and fired too fast they shut down for a turn or two. Alien guns can't be issued until they've been researched. Win a fight and you bring your dead's kit home; lose and it stays where they fell. Used medikits are restocked at home for a unit of medicine.</p>
+          <div hidden id="ArmouryHelp" data-title="Armoury"><p>Nobody packs their own bag. Each person asks for a loadout, and the quartermaster fills it from the stores in the order people are listed, as soon as anything changes. People who are out keep what they took with them. All ammunition fits all guns for now: a clip fills any magazine. At home a part-used magazine is swapped for a full one and the rounds go back in the stores. In a fight, reloading drops whatever was left in the old clip. Energy weapons take no clips, but every shot heats them, and fired too fast they shut down for a turn or two. Alien guns can't be issued until they've been researched. Win a fight and you bring your dead's kit home; lose and it stays where they fell. Used medikits are restocked at home for a unit of medicine.</p></div>
         </div>
       </div>
 
@@ -334,11 +337,11 @@
         <div class="card staffcard alloccard" role="dialog" aria-modal="true" aria-labelledby="allocTitle">
           <div class="cardhead">
             <h1 id="allocTitle">Unit allocation</h1>
-            <button id="closeAlloc" type="button">Close</button>
+            <button type="button" data-help="AllocHelp">Help</button> <button id="closeAlloc" type="button">Close</button>
           </div>
           <ul id="allocGaps" class="warnings"></ul>
           <div class="allocwrap"><table id="allocTable" class="alloc"></table></div>
-          <p class="dim note">Tick what each person is for. <b>Preferred</b> people can still be sent anywhere, but every team list and send button warns you first. <b>Locked</b> people can't be picked for anything else, and their job at home follows the lock: someone locked only to work outside the base rests between trips. Anyone left on <b>Any job</b> goes wherever they're sent. Fights aren't a duty of their own: an ambush finds whoever is out on a run, and a sighting call is a hunt you choose to send people on.</p>
+          <div hidden id="AllocHelp" data-title="Unit allocation"><p class="dim note">Tick what each person is for. <b>Preferred</b> people can still be sent anywhere, but every team list and send button warns you first. <b>Locked</b> people can't be picked for anything else, and their job at home follows the lock: someone locked only to work outside the base rests between trips. Anyone left on <b>Any job</b> goes wherever they're sent. Fights aren't a duty of their own: an ambush finds whoever is out on a run, and a sighting call is a hunt you choose to send people on.</p></div>
         </div>
       </div>
 
@@ -350,7 +353,7 @@
           </div>
           <nav id="guideTabs" aria-label="Field manual sections">
             <button id="guideAlerts">Advice</button>
-            <button id="guideTraining">First days</button>
+            <button id="guideTraining">First Week</button>
             <button id="guideLibrary">Reference</button>
           </nav>
           <input id="guideSearch" type="search" placeholder="Search topics, e.g. bleeding, TU, trust" aria-label="Search field manual" hidden>
@@ -362,7 +365,7 @@
         <div class="card staffcard adviserCard" role="dialog" aria-modal="true" aria-labelledby="adviserTitle">
           <div class="cardhead">
             <h1 id="adviserTitle">Survivor advisers</h1>
-            <button id="closeAdvisers" type="button">Close</button>
+            <button type="button" data-help="AdvisersHelp">Help</button> <button id="closeAdvisers" type="button">Close</button><div hidden id="AdvisersHelp" data-title="Survivor advisers"><p>Automatic keeps the lead until another survivor scores over five points higher. A deputy covers absences. Advising takes no work time.</p></div>
           </div>
           <div class="adviserGrid">
             <nav id="subjects" aria-label="Advice by subject"></nav>
@@ -381,14 +384,14 @@
         <div class="card staffcard" role="dialog" aria-modal="true" aria-labelledby="staffTitle">
           <div class="cardhead">
             <h1 id="staffTitle">Staff &amp; research</h1>
-            <button id="closeStaff" type="button">Close</button>
+            <button type="button" data-help="StaffHelp">Help</button> <button id="closeStaff" type="button">Close</button>
           </div>
           <h2>Research</h2>
           <div id="researchNow"></div>
           <ul id="projectList" class="projects"></ul>
           <div class="cardhead"><h2>People</h2><button id="staffAdvisers" type="button">Survivor advisers</button></div>
           <ul id="staffList" class="people"></ul>
-          <p class="dim note">Everyone has seven attributes (Str, Dex, End, Per, Int, Wil, Cha) and skills; their time units, health, aim, nerve, research and building are all worked out from those. Armour is only ever worn. Anyone can do any job. Fewer people means slower work, never no work. Building costs person-days: each builder gets their construction skill's worth done a day, taking jobs in the order they were placed, two to a cell at most. Labs speed research at their base by half again. Anyone under half health rests until they heal, a point a day.</p>
+          <div hidden id="StaffHelp" data-title="Staff and research"><p>Everyone has seven attributes (Str, Dex, End, Per, Int, Wil, Cha) and skills; their time units, health, aim, nerve, research and building are all worked out from those. Armour is only ever worn. Anyone can do any job. Fewer people means slower work, never no work. Building costs person-days: each builder gets their construction skill's worth done a day, taking jobs in the order they were placed, two to a cell at most. Labs speed research at their base by half again. Anyone under half health rests until they heal, a point a day.</p></div>
           <details class="donelist" id="goneBox" hidden>
             <summary>The fallen, and those who left</summary>
             <ul id="goneList" class="people gone"></ul>
@@ -403,11 +406,11 @@
         <div class="card staffcard techcard" role="dialog" aria-modal="true" aria-labelledby="techTitle">
           <div class="cardhead">
             <h1 id="techTitle">Tech tree</h1>
-            <button id="closeTech" type="button">Close</button>
+            <button type="button" data-help="TechHelp">Help</button> <button id="closeTech" type="button">Close</button>
           </div>
           <div id="techNow" class="technow"></div>
           <div id="techTree" class="techtree"></div>
-          <p class="dim note">Three families, three levels each. <b>Today</b>'s kit needs no research to use; research is for making it. <b>Hybrid</b> is our kit made better with what we take from them. <b>Alien</b> is theirs: you close the gap, you never pass them. A <b>study</b> learns to use a thing and keeps it; <b>reverse-engineering</b> takes one apart for good. The deeper rungs need working labs: one for H2 and H3, two for A2 and A3. Point at a project to light up what it needs (amber) and what it opens (green). Projects marked <i>coming later</i> are on the way, not in the game yet. Alien alloy comes off Brutes and the crash site, power cells off their leaders, chemicals from hardware stores, pharmacies and industrial estates.</p>
+          <div hidden id="TechHelp" data-title="Research projects"><p>Three families, three levels each. <b>Today</b>'s kit needs no research to use; research is for making it. <b>Hybrid</b> is our kit made better with what we take from them. <b>Alien</b> is theirs: you close the gap, you never pass them. A <b>study</b> learns to use a thing and keeps it; <b>reverse-engineering</b> takes one apart for good. The deeper rungs need working labs: one for H2 and H3, two for A2 and A3. Point at a project to light up what it needs (amber) and what it opens (green). Projects marked <i>coming later</i> are on the way, not in the game yet. Alien alloy comes off Brutes and the crash site, power cells off their leaders, chemicals from hardware stores, pharmacies and industrial estates.</p></div>
         </div>
       </div>
     </div>
@@ -418,7 +421,7 @@
         <h2 id="deskTitle">Shelter operations</h2>
         <p id="deskBrief"></p>
         <div class="deskGrid">
-          <button id="deskGuide">First days<small>Follow your survivors’ lessons</small></button>
+          <button id="deskGuide">First Week<small id="deskNext">Follow your survivors’ lessons</small></button>
           <button id="deskBuild">Inspect &amp; build<small>Plan access, power and rooms</small></button>
           <button id="deskSupplies">Scavenge<small>Choose a stocked site on the map</small></button>
           <button id="deskScout">Scout<small>Pick a neighbourhood to investigate</small></button>
@@ -427,11 +430,11 @@
           <button id="deskArmoury">Armoury<small>Check weapons, clips and medical kits</small></button>
           <button id="deskStaff">Staff &amp; research<small>Assign work and pick a project</small></button>
         </div>
-        <details><summary>How the shelter works</summary>
-          <p>Start by converting the front building into an access point. If you can’t afford it, scavenge scrap. Build a shaft and fit stairs to work underground. Rooms connect to tunnels or shafts. The cost in pd is person-days of work.</p>
-          <p>Inspect a room to see its purpose. Choose a room on the left, use Rotate to turn it and click a valid tile to build. Right-click to cancel. Use the level buttons to go underground. Check access, power and remaining cover before building.</p>
-          <p>Scrap pays for construction before cash. Fit builders at home do the work. +1 day advances to the next day. Next done advances toward construction completion. Incoming calls can interrupt both.</p>
-        </details>
+          <button type="button" data-help="buildingHelp">Shelter help</button><div hidden id="buildingHelp" data-title="Shelter operations"><p>Drag to rotate the view. Scroll or pinch to zoom. Assign construction workers in Staff &amp; research.</p><p>Start by converting the front building into an access point. This conversion is free. Build a shaft and fit stairs to work underground. Rooms connect to tunnels or shafts. The cost in pd is person-days of work.</p><p>Inspect a room to see its purpose. Choose a room on the left, use Rotate to turn it and click a valid tile to build. Right-click to cancel. Use the level buttons to go underground. Check access, power and remaining cover before building.</p><p>Scrap pays for construction before cash. Fit builders at home do the work. +1 day advances to the next day. Next done advances toward construction completion. Incoming calls can interrupt both.</p></div>
+
+
+
+
         <button id="closeDesk">Back to base</button>
       </dialog>
       <canvas id="stage" class="stage" aria-label="Base layout, one level at a time"></canvas>
@@ -441,7 +444,7 @@
         <section class="hud head" id="head">
           <div class="title">
             <h1 id="baseName">Base</h1>
-            <div><button class="nav" id="nav" type="button">Geoscape</button>
+            <div><button type="button" data-help="buildingHelp">Help</button><button class="nav" id="nav" type="button">Geoscape</button>
               <button class="lockedGeo" id="baseGeo" type="button" aria-disabled="true" hidden>Geoscape</button></div>
           </div>
           <div class="row"><span>Site</span><span id="site">—</span></div>
@@ -547,7 +550,7 @@
 
       <section class="hud timeline" id="timelinePanel" aria-label="Timeline" hidden>
         <div class="tlhead">
-          <h1>Timeline</h1>
+          <h1>Timeline</h1><button type="button" data-help="timelineHelp">Help</button><div hidden id="timelineHelp" data-title="Taking command"><p id="rewindRules"></p></div>
           <button id="closeTimeline" type="button">Close</button>
         </div>
         <p id="tlNote" class="dim"></p>
@@ -637,14 +640,17 @@
         </div>
       </div>
     </div>
-
+    <dialog id="contextHelp" aria-labelledby="helpHeading">
+      <header><h2 id="helpHeading"></h2><form method="dialog"><button autofocus>Close</button></form></header>
+      <div id="helpContent"></div>
+    </dialog>
     <button id="saveWarning" role="alert" hidden></button>
     <dialog id="saves" aria-labelledby="saveHeading">
       <form method="dialog"><button aria-label="Close saves">Close</button></form>
       <h2 id="saveHeading">Campaign saves</h2>
       <p id="saveStatus" role="status"></p>
-      <p>Autosave keeps your last two distinct campaign checkpoints in this browser.
-        Export a file to keep a permanent copy. Battles restart from their campaign checkpoint.</p>
+          <button type="button" data-help="storageHelp">Help</button><div hidden id="storageHelp" data-title="Saving a campaign"><p>Autosave keeps your last two distinct campaign checkpoints in this browser. Export a file to keep a permanent copy. Battles restart from their campaign checkpoint.</p></div>
+
       <div class="saveControls">
         <button id="saveNow">Save now</button>
         <button id="exportSave">Export file</button>

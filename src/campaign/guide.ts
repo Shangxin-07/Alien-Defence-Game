@@ -3,7 +3,7 @@ import type { Topic } from "./advisers";
 import { fitToWork } from "./staff";
 
 export const destinations = {
-  Armoury: "Armoury", Staff: "Staff & research", Scavenge: "Scavenging",
+  Build: "construction", Armoury: "Armoury", Staff: "Staff & research", Scavenge: "Scavenging",
   Sightings: "Sightings", Recruit: "Recruitment", Trust: "Local trust", Threat: "Threat reports",
 };
 export type Destination = keyof typeof destinations;
@@ -42,7 +42,7 @@ export function warnings(c: Campaign): Warning[] {
   if (c.staff.length && c.research.active && !c.researchRate()) list.push({
     key: "stalled", topic: "research", to: "Staff", text: "Research has stopped. Assign a fit researcher or wait for the team to return.",
   });
-  else if (!c.research.active && c.researchRate() && c.projects().some(p => !p.blocker)) list.push({
+  else if ((!c.homeCity || c.day >= 2 || c.guide.completed.includes("build")) && !c.research.active && c.researchRate() && c.projects().some(p => !p.blocker)) list.push({
     key: "project", topic: "research", to: "Staff", text: "Researchers are waiting for a project. Pick one or switch them to construction.",
   });
   if (available.some(p => p.perkOffer?.length)) list.push({
@@ -52,18 +52,22 @@ export function warnings(c: Campaign): Warning[] {
 }
 
 export const lessons = {
-  kit: { title: "Check the team", topic: "equipment", to: "Armoury",
-    text: "Open Armoury and compare requests with actual equipment. Check weapons, clips and medikits before anyone heads out." },
-  research: { title: "Start research", topic: "research", to: "Staff",
-    text: "Pick an available project and assign a fit survivor to research. Check for progress per day. Keep someone on construction if you can." },
-  supplies: { title: "Bring in supplies", topic: "supplies", to: "Scavenge",
-    text: "Select a stocked site, choose a team and send a short supply run. Leave someone behind to answer calls. Advance time to bring the team home." },
-  scout: { title: "Scout a neighbourhood", topic: "intelligence", to: "Scavenge",
-    text: "Choose a neighbourhood on the map, then send one or two scouts. Check Threat reports when they return." },
-  respond: { title: "Answer a call", topic: "combat", to: "Sightings",
-    text: "With no calls, use Wait in Sightings or close it and advance the city clock. Compare the objective and travel times, then dispatch a team. Keep TU for a shot when moving." },
-  trust: { title: "Check local support", topic: "community", to: "Trust",
-    text: "Open Local trust to review reports. Check Community service for ways to earn trust between calls. At 40 trust the government offers support." },
+  kit: { title: "Take stock", topic: "equipment", to: "Armoury",
+    text: "Everyone eats one food a day, even away from home. Check the shelves and each person’s actual kit in Armoury. Give the first team a gun, matching ammunition and a medikit if we have one." },
+  supplies: { title: "Empty cupboards", topic: "supplies", to: "Scavenge",
+    text: "Pick a stocked site on the map. Try the supermarket for food or the health centre for medicine. Send a small team for one day, then advance time. Check what they bring back before sending anyone else." },
+  build: { title: "Making a home", topic: "building", to: "Build",
+    text: "Select Access point and click our front building on the surface. The conversion is free. Keep a fit builder home and use +1 day to move work along. Once it’s finished we can dig a shaft and fit stairs." },
+  research: { title: "What we know", topic: "research", to: "Staff",
+    text: "Give a fit survivor the research job and choose an available project. Look for progress per day. If you’re on your own, switch back to construction when you need to dig." },
+  scout: { title: "Learn the streets", topic: "intelligence", to: "Scavenge",
+    text: "Choose a neighbourhood and send one or two scouts for a day. Even if they find no new sites, check Threat reports on their return. Estimates go stale. City recovery lets us patrol and restore services." },
+  respond: { title: "Someone needs us", topic: "combat", to: "Sightings",
+    text: "Read the objective and compare travel time with the eight-hour window. Dispatch a team and advance time to see what they find. Bring people home if you can. Showing up matters even if we lose." },
+  trust: { title: "Word gets around", topic: "community", to: "Trust",
+    text: "Open Local trust and read the latest reports. Rescued neighbours may share supplies or offer to join us. Check Recruitment for volunteers and count the extra mouths. At 40 trust the government offers support." },
+  plan: { title: "Tomorrow", topic: "supplies", to: "Scavenge",
+    text: "Choose what to work on next. This opens the planning screen. You still decide who goes and when." },
 } satisfies Record<string, Advice & { title: string }>;
 export type Lesson = keyof typeof lessons;
 export const order = Object.keys(lessons) as Lesson[];
@@ -83,7 +87,10 @@ export function loadGuide(data?: Guide): Guide {
   };
 }
 export function complete(c: Campaign, step: Lesson) {
-  if (!c.guide.completed.includes(step)) c.guide.completed.push(step);
+  if (!c.guide.completed.includes(step)) {
+    c.guide.completed.push(step);
+    c.guide.completed.sort((a,b) => order.indexOf(a) - order.indexOf(b));
+  }
 }
 export function syncGuide(c: Campaign) {
   if (c.guide.day !== c.day) {
@@ -91,15 +98,44 @@ export function syncGuide(c: Campaign) {
     c.guide.dismissed = [];
   }
   if (c.research.done.length || (c.research.active && c.researchRate())) complete(c,"research");
-  const people = [...c.staff, ...c.gone];
-  if (c.runs.some(r => r.place !== undefined) || people.some(p => p.record?.found)) complete(c,"supplies");
-  if (c.runs.some(r => r.search) || people.some(p => p.record?.placesFound)) complete(c,"scout");
-  if (people.some(p => p.record?.calls)) complete(c,"respond");
+  if (c.bases[0]?.layout.hasEntrance()) complete(c,"build");
 }
+
+export function underway(c: Campaign, key: Lesson) {
+  return c.runs.some(r => key === "respond" ? !!r.call : key === "scout" ? !!r.search :
+    key === "supplies" && r.place !== undefined);
+}
+
 export function nextLesson(c: Campaign) {
   if (!c.bases.length || c.guide.paused) return;
-  return order.find(k => !c.guide.completed.includes(k));
+  const pending = (key: Lesson) => !c.guide.completed.includes(key);
+  if (pending("respond") && c.openCalls.length) return "respond";
+  return order.find(k => pending(k) && (k !== "trust" || !pending("respond")) &&
+    (k !== "plan" || c.guide.completed.length === order.length - 1));
 }
+
+export function shelterReport(c: Campaign) {
+  const start = c.prologue?.survivors;
+  const first = start === undefined ? "" : start ? start + " made it through the first night. " :
+    "A volunteer kept the shelter going. ";
+  return first + "Today we have " + c.staff.length + " on the team, " + c.foodDays +
+    " full day" + (c.foodDays === 1 ? "" : "s") + " of food, " + c.supplies.medicine +
+    " medicine and " + c.trust + " local trust. " +
+    (c.foodDays < 3 ? "Let’s get food before we take on anything else." :
+      c.openCalls.length ? "There’s a call on the radio." : "We have a little time to work on the shelter.");
+}
+
+export function lessonAdvice(c: Campaign, key: Lesson) {
+  const lesson = lessons[key];
+  if (underway(c,key)) return { ...lesson, title: "Team out · advance time", text: "The team is out. Advance time from the city or use +1 day at the shelter. The clock stops if they run into trouble." };
+  if (key === "respond" && !c.openCalls.length) return { ...lesson, title: "Keep the radio on", text:
+    "Keep building and bringing in food. Use Radio & vehicles to wait up to one day at a time. Check rations between waits. The clock stops when someone calls." };
+  if (key === "supplies" && !c.places.length) return { ...lesson, text:
+    "We’ve stripped the known sites. Scout a neighbourhood first, then send a team to a new site." };
+  if (key === "kit") return { ...lesson, text: c.foodDays + " full days of food · " + c.supplies.medicine + " medicine. " + lesson.text };
+  return lesson;
+}
+
 export function priority(c: Campaign, list = warnings(c)) {
   if (!c.guide.muted) return list.find(w => !c.guide.dismissed.includes(w.key));
 }

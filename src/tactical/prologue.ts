@@ -1,6 +1,6 @@
 import { MISSIONS, MissionKind } from "../missions";
 import { Gender, genderFor } from "./gender";
-import { BIOMES, BiomeId, biomeAt } from "../geoscape/biomes";
+import { BiomeId, biomeAt } from "../geoscape/biomes";
 import { CITIES, City } from "../geoscape/cities";
 import { Habits, adaptReads, adaptSquad } from "./adapt";
 import { AlienMind, Personality, RACES, RaceId, Squad, alienName, alienStats, readSquad, rollSquad } from "./aliens";
@@ -386,7 +386,7 @@ export function startAmbush(
     title: `Ambush: ${city.name}`,
     intro: [
       `${city.name}, ${WHEN[light]}${clock ? ` (${clock} local)` : ""}. ${who} ${names.length === 1 ? "was" : "were"} working the ${place.toLowerCase()} when ${TELL[light]}.`,
-      `Something is out there, alone, and it has heard you. You can fight it, knock it out and bring it home, or slip away with whatever you can carry.`,
+      `Something out there has heard you. The street falls silent.`,
     ],
     reads: [...readSquad(force.squad, knowledge), ...adaptReads(learned)],
     countSpoils: true,
@@ -404,11 +404,11 @@ export function startAmbush(
     mission.intro = many
       ? [
           `${sighting.caller} called it in: something ${sighting.place}. ${who} got there ${took} after it was seen, ${ARRIVED[light]}${clock ? ` (${clock} local)` : ""}, and they're still here. It wasn't alone.`,
-          `They don't know you've come. Kill them, knock them out and bring them home, or pull back before they see you.`,
+          `They haven’t spotted you yet.`,
         ]
       : [
           `${sighting.caller} called it in: something ${sighting.place}. ${who} got there ${took} after it was seen, ${ARRIVED[light]}${clock ? ` (${clock} local)` : ""}, and it's still here.`,
-          `It's alone and it doesn't know you've come. Kill it, knock it out and bring it home, or pull back before it sees you.`,
+          `It’s alone. It hasn’t spotted you yet.`,
         ];
     mission.outcomes.captured.text = many
       ? "They're down, and at least one is still breathing. You get them home before anyone else turns up. Keep the live ones somewhere they can't get out of."
@@ -425,7 +425,7 @@ export function startAmbush(
     mission.title = spec.name + " · " + city.name;
     mission.intro = [sighting.caller + " reported trouble " + sighting.place + ".", spec.objective];
     if (kind === "evacuation") {
-      mission.intro.push("Three people are close to the bus. Others are scattered towards the centre. Injured civilians move more slowly. Only people aboard count when you leave.");
+      mission.intro.push("Three people are close to the bus. Others are scattered towards the centre.");
       mission.outcomes.fled = { title: "Convoy departed", text: "The bus is clear. The alien force remains in the district." };
       mission.outcomes.wiped = { title: "No rescuers returned", text: "The bus left without your team. Civilians already aboard made it out." };
     }
@@ -440,5 +440,5 @@ export const unitLook = (u: Unit) => (u.side === "alien" ? RACES[u.mind?.race ??
 export const unitShape = (u: Unit) => (u.mind ? { size: RACES[u.mind.race].size, width: RACES[u.mind.race].width, crest: u.mind.rank === "leader" } : {});
 
 export function briefing(p: Prologue): string {
-  return `${p.city.name}, a little after two in the morning. ${BIOMES[p.biome].name} country. ${p.style.blurb}`;
+  return `${p.city.name}, a little after two in the morning. ${p.style.blurb}`;
 }

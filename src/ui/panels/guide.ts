@@ -1,5 +1,5 @@
 import { briefing, roster, Topic, topics } from "../../campaign/advisers";
-import { Advice, complete, Destination, destinations, Lesson, lessons, nextLesson, order, priority, syncGuide, warnings } from "../../campaign/guide";
+import { Advice, complete, Destination, destinations, Lesson, lessonAdvice, lessons, shelterReport, underway, nextLesson, order, priority, syncGuide, warnings } from "../../campaign/guide";
 import { searchManual } from "../../campaign/manual";
 import { $, escape } from "../dom";
 import type { PanelSpec, Ui } from "../panel";
@@ -31,7 +31,7 @@ export function guidePanel(ui: Ui, go: (target: Destination, call: number | unde
   for (const step of ["kit","trust"] as const) {
     $("open" + lessons[step].to).addEventListener("click", () => {
       const c = ui.campaign;
-      if (c.bases.length && !c.guide.completed.includes(step)) {
+      if (c.bases.length && !c.guide.completed.includes(step) && (step !== "trust" || c.guide.completed.includes("respond"))) {
         complete(c,step);
         ui.persist();
         summary();
@@ -57,7 +57,10 @@ export function guidePanel(ui: Ui, go: (target: Destination, call: number | unde
     if (!note) return;
     const step = note.dataset.lesson as Lesson | undefined;
     if (step && ui.campaign.guide.completed.includes(step)) {
-      note.querySelector("button")!.textContent = "✓ Done · First days";
+      note.querySelector("button")!.textContent = "✓ Done · First Week";
+    }
+    if (step && underway(ui.campaign,step)) {
+      note.querySelector("p")!.textContent = lessonAdvice(ui.campaign,step).text;
     }
     if (note.dataset.warning && !warnings(ui.campaign).some(a => a.key === note.dataset.warning)) note.remove();
   }
@@ -65,7 +68,20 @@ export function guidePanel(ui: Ui, go: (target: Destination, call: number | unde
   function card(a: Advice, title: string, step?: Lesson, warning?: string) {
     const item = document.createElement("article");
     item.innerHTML = `${attribution(a.topic)}<b>${escape(title)}</b><p>${escape(a.text)}</p>`;
-    if (!$("open" + a.to).hidden) {
+    const c = ui.campaign;
+    if (step === "plan") {
+      for (const target of ["Scavenge","Build","Staff"] as const) {
+        button(item, destinations[target], () => {
+          complete(c,"plan");
+          update();
+          go(target, undefined, false, () => {});
+        });
+      }
+    } else if (a.to === "Build") {
+      button(item, "Inspect & build", () => go("Build", undefined, false, () => {}));
+    } else if (step === "respond" && !c.openCalls.length) {
+      button(item, "Radio & vehicles", () => go("Sightings", undefined, false, () => {}));
+    } else if (!(step && underway(c,step)) && !$("open" + a.to).hidden) {
       button(item, step === "scout" ? "Choose scouting area" : step === "supplies" ? "Choose supply site" : "Open " + destinations[a.to], () => {
         const target = $("open" + a.to);
         if (target.hidden) return;
@@ -79,7 +95,7 @@ export function guidePanel(ui: Ui, go: (target: Destination, call: number | unde
         note.innerHTML = attribution(a.topic) + "<p>" + escape(a.text) + "</p>";
         if (step) note.dataset.lesson = step;
         if (warning) note.dataset.warning = warning;
-        button(note, step ? "First days" : "Field manual", () => {
+        button(note, step ? "First Week" : "Field manual", () => {
           $("close" + a.to).click();
           $("openGuide").click();
           select(step ? "Training" : "Alerts");
@@ -96,6 +112,7 @@ export function guidePanel(ui: Ui, go: (target: Destination, call: number | unde
 
   // A hint belongs only to the visit that started it.
   for (const target of Object.keys(destinations)) {
+    if (target === "Build") continue;
     const modal = $("close" + target).closest(".modal")!;
     new MutationObserver(() => {
       if (modal.hasAttribute("hidden")) modal.querySelector(".guideNote")?.remove();
@@ -110,7 +127,7 @@ export function guidePanel(ui: Ui, go: (target: Destination, call: number | unde
     search.hidden = tab !== "Library";
     const alerts = warnings(c);
     $("guideAlerts").textContent = "Advice · " + alerts.length;
-    $("guideTraining").textContent = "First days · " + g.completed.length + "/" + order.length;
+    $("guideTraining").textContent = "First Week · " + g.completed.length + "/" + order.length;
     if (tab === "Library") {
       for (const page of searchManual(search.value)) {
         const entry = document.createElement("details");
@@ -134,14 +151,21 @@ export function guidePanel(ui: Ui, go: (target: Destination, call: number | unde
         list.append("Choose a city and start the prologue. Your team guides you through the first night. Select Field help during combat to review the controls. After the report, establish your free shelter to unlock operations.");
         return;
       }
-      else if (g.completed.length === order.length) list.append("First days complete. Revisit any lesson below. ");
-      else button(list, g.paused ? "Resume tutorial" : "Pause tutorial", () => { g.paused = !g.paused; update(); });
-      const steps = order.filter(k => !g.completed.includes(k)).concat(order.filter(k => g.completed.includes(k)));
+      const current = nextLesson(c);
+      const finished = g.completed.length === order.length;
+      if (finished || current === "plan") {
+        const report = document.createElement("p");
+        report.textContent = (finished ? "First Week complete. " : "") + shelterReport(c);
+        list.append(report);
+      }
+      if (!finished) button(list, g.paused ? "Resume tutorial" : "Pause tutorial", () => { g.paused = !g.paused; update(); });
+      const steps = order.filter(k => g.completed.includes(k));
+      if (current) steps.unshift(current);
+      if (g.paused && !finished) list.append(" Lessons paused. All field notes are available in Reference.");
       for (const key of steps) {
-        const i = order.indexOf(key);
-        const step = lessons[key];
         const done = g.completed.includes(key);
-        const item = card(step, (done ? "✓ " : (i+1) + " · ") + step.title, key);
+        const step = done ? lessons[key] : lessonAdvice(c,key);
+        const item = card(step, (done ? "✓ " : "Next · ") + step.title, key);
         item.classList.toggle("suggested", key === nextLesson(c));
         if (done) item.classList.add("finished");
         else {
@@ -167,7 +191,7 @@ export function guidePanel(ui: Ui, go: (target: Destination, call: number | unde
     if (warning) {
       const name = roster(c,warning.topic).speaker?.name ?? "Field notes";
       line.textContent = name + " · " + warning.text;
-    } else line.textContent = key ? "First days · " + lessons[key].title : "Advice, first days & reference";
+    } else line.textContent = key ? "First Week · " + lessonAdvice(c,key).title : "Advice, First Week & reference";
   }
   return { modal: "guideModal", open: "openGuide", close: "closeGuide", draw, summary };
 }

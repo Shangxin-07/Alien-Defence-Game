@@ -1,4 +1,5 @@
 import "./styles.css";
+import { helpOpen } from "./ui/help";
 import { politicalPanel } from "./ui/politics";
 import { politicalLayer } from "./geoscape/politicalLayer";
 import { byCountry, countryAt, homeCountry } from "./geoscape/countries";
@@ -30,6 +31,8 @@ import { armouryPanel } from "./ui/panels/armoury";
 import { recruitPanel } from "./ui/panels/recruit";
 import { scavengePanel } from "./ui/panels/scavenge";
 import { sightingsPanel } from "./ui/panels/sightings";
+import { deskOptions } from "./campaign/firstWeek";
+import { lessonAdvice, nextLesson, syncGuide } from "./campaign/guide";
 import { guidePanel } from "./ui/panels/guide";
 import { adviserPanel } from "./ui/panels/advisers";
 import { staffPanel } from "./ui/panels/staff";
@@ -136,6 +139,7 @@ const regional = new Panel(regionPanel(host, () => {
 }));
 const guide = new Panel(guidePanel(host, (target, call, scout, opened) => {
   guide.hide();
+  if (target === "Build") return enterBase(campaign.bases[0]);
   if (inCity() && campaign.bases.length) {
     if (target === "Scavenge") return planTrip(scout ? "scout" : "supplies", opened);
     if (target === "Sightings" && !call && campaign.openCalls.length) return planTrip("respond", opened);
@@ -601,10 +605,18 @@ const desk = $("operationDesk") as HTMLDialogElement;
 function showDesk() {
   if (!activeBase) return;
   $("deskBase").textContent = activeBase.name + " · " + campaign.homeCity?.name;
-  $("deskBrief").textContent = "We have shelter. We're feeding " + campaign.mouths + " people with " +
-    campaign.foodDays + " full day" + (campaign.foodDays === 1 ? "" : "s") + " of food. Start with First days or choose an activity. Time waits here.";
-  const calls = campaign.openCalls.length;
-  $("deskCallsHint").textContent = calls ? calls + " open · Choose a report on the map" : "No reports · Check the radio or wait";
+  syncGuide(campaign);
+  const {calls, scout, staff, recovery} = deskOptions(campaign);
+  const key = nextLesson(campaign);
+  $("deskBrief").textContent = "We’re feeding " + campaign.mouths + " people with " +
+    campaign.foodDays + " full day" + (campaign.foodDays === 1 ? "" : "s") + " of food. Time waits here. " +
+    (calls ? "There’s a call on the radio." : campaign.day < 7 ? "The streets are quieter for now. Let’s stock up while we can." : "");
+  $("deskNext").textContent = key ? lessonAdvice(campaign,key).title : "Review your field notes";
+  $("deskCalls").hidden = !calls;
+  $("deskCallsHint").textContent = calls + " open · Choose a report on the map";
+  $("deskRecovery").hidden = !recovery;
+  $("deskScout").hidden = !scout;
+  $("deskStaff").hidden = !staff;
   desk.showModal();
 }
 $("operations").onclick = showDesk;
@@ -752,6 +764,7 @@ function frame(now: number) {
   const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
   last = now;
   requestAnimationFrame(frame);
+  if (helpOpen()) return;
   if (screen.hidden || order || !$("recognition").hidden || saves.open || sightings.isOpen || trust.isOpen || threats.isOpen || recovery.isOpen || community.isOpen || regional.isOpen || advisers.isOpen || guide.isOpen) {
     if (clock.rate > 5) setRate(5);
     return;

@@ -1,3 +1,4 @@
+import { helpOpen, showHelp } from "../ui/help";
 import { tips, Tip, tipOrder, suggest } from "./coach";
 import { District, DISTRICTS } from "./district";
 import { arrivalIntel, budgetColor } from "./intel";
@@ -243,15 +244,43 @@ $("evacSite").addEventListener("click", () => {
   toast(stop.text);
 });
 
-function districtBrief(p: Prologue) {
+const districtName = (p: Prologue) => DISTRICTS[p.battle.map.district].name;
+
+function fieldHelp(p: Prologue, briefing = false) {
   const district = DISTRICTS[p.battle.map.district];
-  const options = Object.entries(DISTRICTS).map(([id,d]) =>
-    `<option value="${id}" ${id === p.battle.map.district ? "selected" : ""}>${d.name}</option>`).join("");
-  const area = !p.mission && host?.changeDistrict
-    ? `<label>District <select id="districtChoice">${options}</select></label>`
-    : `<b>${district.name}</b>`;
-  return `<p>${area} · ${district.brief}</p>
-    ${p.battle.rescue?.departure ? "<p><b>Convoy pickup</b> · Move alongside amber diamonds to guide civilians. They board at the end of each turn. Select the bus count to cycle reports. Rescuers must be conscious, on the same level and within three tiles in clear sight of pickup. Extract team leaves immediately.</p>" : `<p><b>Optional rescue</b> · Move next to an amber diamond to help. Civilians return to the turquoise pickup marker each round. Select Evacuated to cycle reports. If a civilian is in danger, help them or stop the adjacent alien before ending your turn. Clearing all aliens saves everyone still alive. If you withdraw, only civilians who reached pickup are safe.</p>`}${sceneOptions()}`;
+  const debug = briefing && !p.mission && host?.changeDistrict;
+  const scenarios = debug ? Object.entries(DISTRICTS).map(([id,d]) =>
+    `<option value="${id}" ${id === p.battle.map.district ? "selected" : ""}>${d.name}</option>`).join("") : "";
+  const pages = p.mission ? "" : tipOrder.map(k =>
+    `<details ${!briefing && activeTip === k ? "open" : ""}><summary>${tips[k][0]}</summary><p>${tips[k][3]}</p></details>`
+  ).join("");
+  showHelp("Field help", `
+    <p><b>${district.name}</b> · ${district.brief}</p>
+    <p>Select a portrait to control a survivor. The star marks the leader. Losing them shakes the team.</p>
+    ${p.mission ? "<p>Kill or stun hostiles to bring them back for study. You can withdraw before the fight ends.</p>" : "<p>Escape together, kill the hunter or stun it with the baton to take it alive. It heals slowly and senses you through walls within 12 tiles.</p>"}
+    ${p.battle.rescue?.departure ? "<p><b>Convoy pickup</b> · Move alongside amber diamonds to guide civilians. Injured civilians move more slowly. They board at the end of each turn. Only people aboard count when you leave. Select the bus count to cycle reports. Rescuers must be conscious, on the same level and within three tiles in clear sight of pickup. Extract team leaves immediately.</p>" : `<p><b>Optional rescue</b> · Move next to an amber diamond to help. Civilians return to the turquoise pickup marker each round. Select Evacuated to cycle reports. If a civilian is in danger, help them or stop the adjacent alien before ending your turn. Clearing all aliens saves everyone still alive. If you withdraw, only civilians who reached pickup are safe.</p>`}
+    <details class="howto"><summary>How it plays</summary>
+       <ul>
+         <li>Drag or use WASD to pan. Q and E rotate the view. Scroll or pinch to zoom. Esc cancels targeting.</li>
+         <li>Everything costs <b>time units</b> (TU): 4 a step, 6 diagonally, more through doors and rubble. Shots cost a share of your full TU.</li>
+         <li>TU you don't spend stay with you through the alien's turn. Anyone who sees it move and is quicker on the draw (reactions × TU left) fires on reflex. So does it.</li>
+         <li>${escape(lightRead(p.light))}</li>
+         <li>Right-click to face a tile, or use Turn (F). Right-drag rotates the camera. The gold arc shows facing.</li>
+         <li>Save TU for protects one action per soldier while walking and turning. Tick +4 to turn to allow a full about-face after moving. Other actions can still spend those TU.</li>
+         <li>Kneeling steadies your aim. Cover between you and a target soaks up shots; so does cover between it and you.</li>
+         <li>Shots break things. Pistols only smash glass and crates; rifles and shotguns get through doors, trees and cars; only plasma brings down a wall. Aim at a wall or car to see what's left of it. Stairs, lifts and floors never break.</li>
+         <li>Big hits leave you bleeding until a medikit stops it. Seeing friends die drains morale; frightened people freeze.</li>
+       </ul>
+    </details>
+    ${sceneOptions()}
+    ${debug ? '<details><summary>Debug · Scenario testing</summary><label>District <select id="districtChoice">' + scenarios + '</select></label><p>Changing district rebuilds the streets and cover before the fight.</p></details>' : ""}
+    ${pages}`);
+  bindSceneOptions();
+  const choice = document.getElementById("districtChoice") as HTMLSelectElement | null;
+  choice?.addEventListener("change", () => {
+    ($("contextHelp") as HTMLDialogElement).close();
+    host?.changeDistrict?.(choice.value as District);
+  });
 }
 
 /** The level name, and which way there are aliens in view that this level hides. */
@@ -448,12 +477,12 @@ function structure(i: number, breach?: number): string {
 function defaultHint(): string {
   if (!battle) return "";
   if (auto && battle?.rescue?.departure) return `<span class="dim">Autoplay is guiding civilians back to the bus.</span>`;
-  if (auto) return `<span class="dim">Autoplay is fighting ${DOCTRINES[auto.doctrine].name.toLowerCase()}ly. Take over, or open the timeline to take command from an earlier round.</span>`;
+  if (auto) return `<span class="dim">Autoplay is fighting ${DOCTRINES[auto.doctrine].name.toLowerCase()}ly.</span>`;
   if (battle.side !== "human") return `<span class="dim">Alien activity…</span>`;
   if (!selected) return `<span class="dim">Pick one of your people.</span>`;
   if (mode === "face") return "Choose a direction to face. Each 45° costs 1 TU.";
   if (mode !== "move") return `<span class="dim">Pick a target. Esc or the same button cancels.</span>`;
-  return `<span class="dim">${lastPointer === "mouse" ? "Click" : "Tap"} a tile to move. Drag or WASD to pan, Q/E to turn, scroll or pinch to zoom.</span>`;
+  return `<span class="dim">${lastPointer === "mouse" ? "Click" : "Tap"} a tile to move.</span>`;
 }
 
 let hintHtml = "";
@@ -751,13 +780,15 @@ function pump(dt: number) {
 // ---------- The action camera ----------
 const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
 const options = { flyovers: !reduced, slow: false, shake: !reduced, blood: false };
+for (const key of Object.keys(options) as (keyof typeof options)[]) {
+  try {
+    const value = localStorage.getItem("alien-defence.scene."+key);
+    if (value !== null) options[key] = value === "true";
+  } catch { /* session only */ }
+}
 function sceneOptions() {
   const labels = { flyovers: "Flyovers", slow: "Slow motion", shake: "Camera shake", blood: "Blood trails" };
   const inputs = (Object.keys(labels) as (keyof typeof labels)[]).map(key => {
-    try {
-      const value = localStorage.getItem("alien-defence.scene."+key);
-      if (value !== null) options[key] = value === "true";
-    } catch { /* session only */ }
     return `<label><input type="checkbox" id="scene-${key}" ${options[key] ? "checked" : ""}>${labels[key]}</label>`;
   });
   return `<details class="howto"><summary>Camera &amp; battlefield effects</summary>
@@ -990,11 +1021,13 @@ let activeTip: Tip = "reports";
 function coach() {
   root.querySelector(".teachFocus")?.classList.remove("teachFocus");
   const b = battle;
-  $("coach").hidden = !b || !!host?.prologue.mission || !!b.outcome;
+  $("coach").hidden = !b || !!b.outcome;
   if (!b || $("coach").hidden) return;
-  $("coachTip").hidden = $("coachNext").hidden = !coaching;
+  const mission = !!host?.prologue.mission;
+  $("coachHide").hidden = mission;
+  $("coachTip").hidden = $("coachNext").hidden = mission || !coaching;
   $("coachHide").textContent = coaching ? "Hide" : "Show tips";
-  if (!coaching || playing) return;
+  if (mission || !coaching || playing) return;
   const people = b.rescue?.people ?? [];
   if (people.some(p => p.status === "guided" || p.status === "safe")) {
     seenTips.add("rescue");
@@ -1022,9 +1055,7 @@ $("coachNext").onclick = () => {
 $("coachHide").onclick = () => { coaching = !coaching; coach(); };
 $("coachHelp").onclick = () => {
   if (busy()) return;
-  modal("First night · Field help", tipOrder.map(k =>
-    `<details class="howto" ${activeTip === k ? "open" : ""}><summary>${tips[k][0]}</summary><p>${tips[k][3]}</p></details>`
-  ).join(""), [{ label: "Back to battle", go: true, run: refreshHud }]);
+  if (host) fieldHelp(host.prologue);
 };
 function refreshHud() {
   coach();
@@ -1212,18 +1243,18 @@ function modal(title: string, body: string, buttons: { label: string; go?: boole
 const faceImg = (u: Unit) => (faces.has(u.id) ? `<img class="face${alive(u) ? "" : " dead"}" src="${faces.get(u.id)}" alt="">` : "");
 
 function brief(p: Prologue) {
+  const help = { label: "Field help", keepOpen: true, run: () => fieldHelp(p,true) };
   if (p.mission) {
     const m = p.mission;
     const team = p.battle.humans.map((u) => `<li>${faceImg(u)}<b>${escape(u.name)}</b>${u.id === p.battle.humanLeader ? " ★ leads" : ""} <span class="dim">${escape(u.role)}, ${escape(u.weapon?.name.toLowerCase() ?? "unarmed")}, ${u.health}/${u.stats.health} HP</span></li>`);
     modal(
       m.title,
       `${m.intro.map((t) => `<p>${escape(t)}</p>`).join("")}
-       <p class="dim">${escape(lightRead(p.light))}</p>
-       ${districtBrief(p)}
+       <p class="dim">${districtName(p)} · ${p.light}</p>
        ${m.reads?.length ? `<h2>What we can tell</h2><ul class="reads">${m.reads.map((r) => `<li>${escape(r)}</li>`).join("")}</ul>` : ""}
        <ul class="squadlist">${team.join("")}</ul>
-       <p class="dim">${p.battle.rescue?.departure ? "No penalty for extracting early." : "Fleeing from the battlefield keeps half of what you found."} Anyone who falls here is gone for good.${p.battle.humanLeader !== null ? " Lose whoever leads (★) and the rest are shaken for a while." : ""}</p>`,
-      [{ label: "Begin", go: true, run: beginCombat }],
+       <p class="dim">${p.battle.rescue?.departure ? "No penalty for extracting early." : "Fleeing from the battlefield keeps half of what you found."} Anyone who falls here is gone for good.</p>`,
+      [help, { label: "Begin", go: true, run: beginCombat }],
     );
     return;
   }
@@ -1231,26 +1262,11 @@ function brief(p: Prologue) {
   modal(
     `Prologue: ${p.city.name}`,
     `<p>${escape(briefing(p))}</p>
-     <p>Something came down near the junction three hours ago. The police cordon is gone.
-     Four of you are left, hiding in a building on the corner. It's been hunting you all night, and it's getting closer.</p>
-     ${districtBrief(p)}
-     <p>District changes the streets and cover. The star marks your leader. Choose a portrait to control that survivor. Field help stays available throughout the fight, even with tips off.</p>
-     <p>Turn the tables: kill it, or knock it out with the baton and take it alive, and take whatever it's carrying.</p>
-     <ul class="squadlist">${squad.join("")}</ul>
-     <details class="howto"><summary>How it plays</summary>
-       <ul>
-         <li>Everything costs <b>time units</b> (TU): 4 a step, 6 diagonally, more through doors and rubble. Shots cost a share of your full TU.</li>
-         <li>TU you don't spend stay with you through the alien's turn. Anyone who sees it move and is quicker on the draw (reactions × TU left) fires on reflex. So does it.</li>
-         <li>${escape(lightRead(p.light))}</li>
-         <li>Right-click to face a tile, or use Turn (F). Right-drag rotates the camera. The gold arc shows facing.</li>
-         <li>Save TU for protects one action per soldier while walking and turning. Tick +4 to turn to allow a full about-face after moving. Other actions can still spend those TU.</li>
-         <li>Kneeling steadies your aim. Cover between you and a target soaks up shots; so does cover between it and you.</li>
-         <li>Shots break things. Pistols only smash glass and crates; rifles and shotguns get through doors, trees and cars; only plasma brings down a wall. Aim at a wall or car to see what's left of it. Stairs, lifts and floors never break.</li>
-         <li>Big hits leave you bleeding until a medikit stops it. Seeing friends die drains morale; frightened people freeze.</li>
-         <li>It heals slowly, and it can sense anyone within ${12} tiles, walls or not.</li>
-       </ul>
-     </details>`,
+     <p>Three hours ago, something came down at the junction. The last voice on the police radio told everyone to stay indoors.</p>
+     <p>Four of you made it into the corner building. Now the radio is silent, and the thing that chased you here is scratching at the door.</p>
+     <ul class="squadlist">${squad.join("")}</ul>`,
     [
+      help,
       { label: "Saves", keepOpen: true, run: () => $("openSaves").click() },
       { label: "Skip the prologue", run: () => host?.skip() },
       { label: "Begin", go: true, run: beginCombat },
@@ -1574,7 +1590,8 @@ const marksHtml = (m: RoundRecord["marks"]) => {
 function renderTimeline(scroll = false) {
   const b = battle;
   if (!b || $("timelinePanel").hidden) return;
-  $("tlNote").textContent = brutal
+  $("tlNote").textContent = brutal ? "Brutal · No rewinds" : "Rewind window · " + REWIND_WINDOW + " rounds";
+  $("rewindRules").textContent = brutal
     ? "Brutal mode: no rewinds. You can only take over from where the fight is now."
     : `Take command from the start of any of the last ${REWIND_WINDOW} rounds autoplay played. The dice are re-rolled, and the price grows with how far back that is from where the fight has got to, which is a round ahead of what you're watching. Rounds you played by hand (✋) can't be taken back.`;
   const ol = $("tlRounds");
@@ -1735,7 +1752,7 @@ window.addEventListener("blur", () => {
 });
 
 window.addEventListener("keydown", (e) => {
-  if (root.hidden || e.metaKey || e.ctrlKey || e.altKey || !$("combatModal").hidden) return;
+  if (root.hidden || helpOpen() || e.metaKey || e.ctrlKey || e.altKey || !$("combatModal").hidden) return;
   if (e.target === reserveMode && (e.key.startsWith("Arrow") || e.key === " " || e.key === "Enter")) return;
   const k = e.key.toLowerCase();
   if (k === "escape" && !$("skipCinema").hidden) {
@@ -1853,9 +1870,6 @@ export function openCombat(h: CombatHost): void {
   const many = battle.aliens.length > 1;
   log(h.prologue.mission ? (many ? "They've heard you. Find them before they find you." : "It's heard you. Find it before it finds you.") : "Stay quiet. It's out there.", "bad");
   brief(h.prologue);
-  bindSceneOptions();
-  const choice = document.getElementById("districtChoice") as HTMLSelectElement | null;
-  choice?.addEventListener("change", () => h.changeDistrict?.(choice.value as District));
 }
 
 export function closeCombat(): void {
@@ -1874,7 +1888,7 @@ function frame(now: number) {
   const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
   last = now;
   requestAnimationFrame(frame);
-  if (root.hidden) return;
+  if (root.hidden || helpOpen()) return;
   const rate = (auto ? speed : 1) * (slowTime > 0 ? .5 : 1);
   slowTime = Math.max(0,slowTime-dt*rate);
   if (sweep) advanceSweep(dt);

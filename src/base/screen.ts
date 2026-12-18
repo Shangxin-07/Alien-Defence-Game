@@ -1,4 +1,5 @@
 import "./base.css";
+import { helpOpen } from "../ui/help";
 import { Color, PCFSoftShadowMap, PerspectiveCamera, Plane, Raycaster, Scene, Vector2, Vector3, WebGLRenderer } from "three";
 import { BaseCamera } from "./baseCamera";
 import { BaseView, levelY } from "./baseView";
@@ -192,7 +193,7 @@ function convertHint(): string {
 
 function defaultHint() {
   if (!layout.hasEntrance() && layout.site === "city" && tool.kind !== "demolish") {
-    return `<span class="dim">No way underground yet. Convert your front building into an access point to start digging: pick ${ROOMS.accessPoint.name} in the build list, then the building.</span>`;
+    return `<span class="dim">No underground access · Front building available for conversion.</span>`;
   }
   if (tool.kind === "build") {
     const def = ROOMS[tool.type];
@@ -204,8 +205,8 @@ function defaultHint() {
   if (tool.kind === "demolish") {
     return `<span class="dim">Pick something to tear down.${layout.site === "city" ? " City buildings cost money and cover to clear." : ""}</span>`;
   }
-  if (!layout.crew.length) return `<span class="dim">Nobody is on construction here, so nothing gets built. Use Staff &amp; research to assign people to Construction.</span>`;
-  return `<span class="dim">Drag to turn, scroll or pinch to zoom. Dig a shaft to go down a level, then fit it with stairs so people can work below, and later a lift for heavy machinery.</span>`;
+  if (!layout.crew.length) return `<span class="dim">Construction paused · No builders on duty.</span>`;
+  return `<span class="dim">${layout.crew.length} on construction</span>`;
 }
 
 canvas.addEventListener("pointermove", (e) => {
@@ -473,7 +474,7 @@ $("rotate").addEventListener("click", () => {
 $("nav").addEventListener("click", () => host?.leave());
 
 window.addEventListener("keydown", (e) => {
-  if (root.hidden || $("operationDesk").hasAttribute("open") || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (root.hidden || helpOpen() || $("operationDesk").hasAttribute("open") || e.metaKey || e.ctrlKey || e.altKey) return;
   const k = e.key;
   if (k === "r" || k === "R") $("rotate").click();
   else if (k === "x" || k === "X" || k === "Delete") $("demolish").click();

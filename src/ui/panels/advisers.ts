@@ -50,8 +50,7 @@ export function adviserPanel(ui: Ui, viewPerson: (id: number) => void): PanelSpe
       <h2>Coverage</h2>
       <p>Lead · ${lead ? escape(lead.name) + (lead === speaker ? "" : lead.away ? " (away)" : " (recovering)") : "Vacant"}<br>
       Deputy · ${deputy ? escape(deputy.name) + (deputy === speaker ? " (acting)" : "") : "Field notes"}</p>
-      <label>Choose lead <select id="appointAdviser"></select></label>
-      <p class="note dim">Automatic keeps the lead until someone scores over five points higher. A deputy covers absences. Advising takes no work time.</p>`;
+      <label>Choose lead <select id="appointAdviser"></select></label>`;
     if (speaker) $("viewAdviser").onclick = () => viewPerson(speaker.id);
     const select = $("appointAdviser") as HTMLSelectElement;
     select.add(new Option("Automatic", ""));

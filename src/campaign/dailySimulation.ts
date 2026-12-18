@@ -1,3 +1,4 @@
+import { cityCallChance } from "./firstWeek";
 import { politicsDay, sponsors, SUPPORT } from "./politics";
 import type { Campaign } from "./campaign";
 import { missionFor } from "../missions";
@@ -35,7 +36,8 @@ export function dailySimulation(c: Campaign, day: number, communityDay: () => vo
       }
     }
   }
-  if (c.bases.length && c.rand() < CALL_CHANCE) {
+  const chance = c.homeCity ? cityCallChance(day, c.ids.call) : CALL_CHANCE;
+  if (c.bases.length && c.rand() < chance) {
     const base = c.bases[Math.floor(c.rand() * (c.homeCity ? 1 : c.bases.length))];
     const call = rollCall(c.ids.call++, base.id, c.time + c.rand() * DAY_MS, c.rand);
     if (c.homeCity) {

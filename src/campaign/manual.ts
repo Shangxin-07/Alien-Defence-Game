@@ -5,6 +5,10 @@ interface Page { topic: Topic; title: string; body: string }
 const pages: Page[] = [
   { topic: "building", title: "First shelter and operations",
     body: "After the prologue, establish your free base. Open Operations to select an activity. Choose a location on the paused city map, then check the team before sending anyone. To dig underground, convert your front building to an access point, then build a shaft and fit stairs." },
+  { topic: "supplies", title: "First Week · Food, work and the radio",
+    body: "Allow one food per person per day, including families and teams away. A short supermarket run can buy time for construction. In Staff & research, keep a fit builder home. Use +1 day in the shelter to advance work. Trips get riskier through the first week. Radio & vehicles changes to Sightings when a call arrives. Select the call to plan a response." },
+  { topic: "community", title: "First Week · City recovery",
+    body: "Return from scouting or a call to introduce patrols. City recovery also opens when a neighbourhood begins to recover or a week passes. Patrol to make contact. After three quiet days, spend three scrap to restore a service. Protect it if residents report danger." },
   ...tipOrder.map(key => ({ topic: key === "bleed" ? "medical" as const : "combat" as const, title: "First night · " + tips[key][0], body: tips[key][3] })),
   ...subjects.map(topic => ({ topic, title: topics[topic].title, body: topics[topic].help })),
   { topic: "combat", title: "Turning, time units and reaction fire",

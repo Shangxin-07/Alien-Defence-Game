@@ -1,3 +1,4 @@
+import { recoveryVisible } from "../campaign/firstWeek";
 import { destinationsFor, Plan, plans, shelterStory } from "../campaign/opening";
 import { briefFor } from "../missions";
 import type { Campaign, BaseRecord } from "../campaign/campaign";
@@ -145,5 +146,6 @@ export function renderCity(c: Campaign, city: City, actions: CityActions) {
   pin(7, "search", "Scout", "Find new sites", () => actions.scavenge("search"));
   const [call] = c.openCalls;
   if (call) pin(1, "urgent", AREAS[areaOf(call)] + " · " + briefFor(call).name, call.place, () => actions.respond(call.id));
-  $("cityStatus").textContent = `${c.places.length} sites · ${c.openCalls.length} open calls · ${c.openServices}/${AREAS.length} services open`;
+  $("cityStatus").textContent = `${c.places.length} sites · ${c.openCalls.length} open calls` +
+    (recoveryVisible(c) ? ` · ${c.openServices}/${AREAS.length} services open` : "");
 }

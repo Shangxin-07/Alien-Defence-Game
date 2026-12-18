@@ -33,6 +33,7 @@ export function sightingsPanel(ui: Ui): PanelSpec {
     const calls = campaign.openCalls.length;
     const answering = campaign.runs.filter((r) => r.call).length;
     const text = [calls ? `${count(calls, "call")} waiting` : "", answering ? `${count(answering, "team")} out` : "", count(campaign.vehicles.length, "car")].filter(Boolean).join(" · ") || "No calls";
+    $("sightingLabel").textContent = calls ? "Sightings" : "Radio & vehicles";
     summaryButton("openSightings", "sightingSummary", !!campaign.bases.length, text, !!calls);
   }
 
@@ -59,8 +60,10 @@ export function sightingsPanel(ui: Ui): PanelSpec {
       });
       addItem(list, b);
     }
+    $("sightingTitle").textContent = calls.length ? "Sightings" : "Radio & vehicles";
+    $("responseControls").hidden = !calls.length;
     $("waitCall").hidden = !!calls.length;
-    if (!calls.length) list.innerHTML = `<li class="dim">${formatClock(now).date} · ${campaign.foodDays} full day${campaign.foodDays === 1 ? "" : "s"} of food remaining. ${campaign.foodDays < 2 ? '<strong class="bad">Food is low. Close and scavenge before waiting again if possible.</strong> ' : ""}The clock is paused. Waiting advances to the next day or an interruption, whichever comes first. People still eat and work. Close to use the city clock.</li>`;
+    if (!calls.length) list.innerHTML = `<li class="dim">${formatClock(now).date} · ${campaign.foodDays} full day${campaign.foodDays === 1 ? "" : "s"} of food remaining. ${campaign.foodDays < 2 ? '<strong class="bad">Food is low. Close and scavenge before waiting again if possible.</strong> ' : ""}Clock paused.</li>`;
 
     const call = calls.find((c) => c.id === callPick);
     const travelLabel = (by: Travel) => {
