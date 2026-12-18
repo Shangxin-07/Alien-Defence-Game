@@ -1,3 +1,4 @@
+import { markStarted } from "./ui/startupGuard";
 import "./styles.css";
 import { helpOpen } from "./ui/help";
 import { politicalPanel } from "./ui/politics";
@@ -809,3 +810,6 @@ requestAnimationFrame(frame);
 
 // Reloading during the opening battle keeps the confirmed city.
 if (campaign.homeCity && !campaign.bases.length && !campaign.prologue) playPrologue(host);
+
+// Startup finished; from here on errors no longer replace the screen with a startup message.
+markStarted();
