@@ -204,7 +204,7 @@ function defaultHint() {
   if (tool.kind === "demolish") {
     return `<span class="dim">Pick something to tear down.${layout.site === "city" ? " City buildings cost money and cover to clear." : ""}</span>`;
   }
-  if (!layout.crew.length) return `<span class="dim">Nobody is on construction here, so nothing gets built. Put people on Construction from the Staff panel on the globe.</span>`;
+  if (!layout.crew.length) return `<span class="dim">Nobody is on construction here, so nothing gets built. Use Staff &amp; research to assign people to Construction.</span>`;
   return `<span class="dim">Drag to turn, scroll or pinch to zoom. Dig a shaft to go down a level, then fit it with stairs so people can work below, and later a lift for heavy machinery.</span>`;
 }
 
@@ -473,7 +473,7 @@ $("rotate").addEventListener("click", () => {
 $("nav").addEventListener("click", () => host?.leave());
 
 window.addEventListener("keydown", (e) => {
-  if (root.hidden || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (root.hidden || $("operationDesk").hasAttribute("open") || e.metaKey || e.ctrlKey || e.altKey) return;
   const k = e.key;
   if (k === "r" || k === "R") $("rotate").click();
   else if (k === "x" || k === "X" || k === "Delete") $("demolish").click();

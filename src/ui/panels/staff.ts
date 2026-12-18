@@ -1,3 +1,5 @@
+import { connections, closeness, history } from "../../campaign/bonds";
+import type { Campaign } from "../../campaign/campaign";
 import { FACES } from "../../tactical/portraits";
 import { voiceOf } from "../../campaign/advisers";
 import { PERKS } from "../../tactical/perks";
@@ -8,6 +10,21 @@ import { recordLines, recordSummary } from "../../campaign/record";
 import { $, addItem, choiceButton, escape, summaryButton } from "../dom";
 import type { PanelSpec, Ui } from "../panel";
 import { doing, fillJobs } from "../people";
+
+function portrait(id?: number) {
+  return id !== undefined && FACES[id] ? `<img class="staffFace" alt="" src="${FACES[id]}">` : "";
+}
+
+function relationships(c: Campaign, id: number) {
+  const ties = connections(c,id);
+  if (!ties.length) return "";
+  return `<details class="relationships"><summary>Relationships · ${ties.length} · ${escape(ties[0].person.name)}</summary>
+    ${ties.map(({person:p,bond}) => {
+      const status = "died" in p ? (p.died ? " · Remembered" : " · Left") : p.away ? " · Away" : "";
+      return `<div>${portrait(p.portraitId)}<span><strong>${escape(p.name)}</strong>${status}
+        <br>${closeness(bond)} · Since day ${bond.since + 1}<br>${history(bond)}</span></div>`;
+    }).join("")}</details>`;
+}
 
 /** Staff & research: who works where, at what, and what the labs are on. */
 export function staffPanel(ui: Ui): PanelSpec {
@@ -85,6 +102,7 @@ export function staffPanel(ui: Ui): PanelSpec {
       const rec = campaign.rec(p);
       li.querySelector(".record summary")!.textContent = `Service record: ${recordSummary(rec)}`;
       li.querySelector(".record ul")!.innerHTML = recordLines(rec, campaign.day).map((l) => `<li>${escape(l)}</li>`).join("");
+      li.querySelector(".record")!.insertAdjacentHTML("afterend", relationships(campaign,p.id));
       li.querySelector("b")!.textContent = p.name;
       li.querySelector(".dim")!.textContent = p.role + " · " + voiceOf(p);
       if (p.portraitId !== undefined) {
@@ -119,8 +137,8 @@ export function staffPanel(ui: Ui): PanelSpec {
       .reverse()
       .map(
         (g) =>
-          `<li class="${g.died ? "fallen" : "left"}"><b>${escape(g.name)}</b> <span class="dim">${escape(g.role)} · ${escape(g.how)}, day ${g.day + 1}</span>
-           <details class="record"><summary>${escape(recordSummary(g.record))}</summary><ul>${recordLines(g.record, g.day).map((l) => `<li>${escape(l)}</li>`).join("")}</ul></details></li>`,
+          `<li class="${g.died ? "fallen" : "left"}">${portrait(g.portraitId)}<b>${escape(g.name)}</b> <span class="dim">${escape(g.role)} · ${escape(g.how)}, day ${g.day + 1}</span>
+           <details class="record"><summary>${escape(recordSummary(g.record))}</summary><ul>${recordLines(g.record, g.day).map((l) => `<li>${escape(l)}</li>`).join("")}</ul></details>${relationships(campaign,g.id)}</li>`,
       )
       .join("");
     $("doneBox").hidden = !r.done.length;

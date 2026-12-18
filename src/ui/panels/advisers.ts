@@ -1,3 +1,4 @@
+import { memory } from "../../campaign/bonds";
 import { appoint, briefing, knowledge, roster, subjects, syncAdvisers, topics, Topic, voiceOf } from "../../campaign/advisers";
 import type { Person } from "../../campaign/staff";
 import { FACES } from "../../tactical/portraits";
@@ -36,13 +37,14 @@ export function adviserPanel(ui: Ui, viewPerson: (id: number) => void): PanelSpe
     }
     const { lead, deputy, speaker } = roster(c, selected);
     const { line, help } = briefing(selected, speaker);
+    const recollection = speaker && memory(c,speaker.id,selected);
     const k = speaker && knowledge(speaker, selected);
     const panel = $("briefing");
     panel.innerHTML = `<h2>${topics[selected].title}</h2>
       <div class="speaker">${face(speaker)}<div>${speaker ?
         `<b>${escape(speaker.name)}</b><br>${escape(speaker.role)} · ${voiceOf(speaker)}<br>
           <button id="viewAdviser">Service record</button>` : "<b>Field notes</b><br>No one is on duty."}</div></div>
-      <blockquote>${speaker ? "“" + line + "”" : line}</blockquote>
+      <blockquote>${speaker ? "“" + escape(recollection || line) + "”" : line}</blockquote>
       <p>${help}</p>
       ${k ? `<div class="note">${k.level} · ${k.total} points<br>Skills &amp; attributes ${k.skill} · Background ${k.background} · Experience ${k.practice} · Duties ${k.assignment} · Perks ${k.perks}</div>` : ""}
       <h2>Coverage</h2>

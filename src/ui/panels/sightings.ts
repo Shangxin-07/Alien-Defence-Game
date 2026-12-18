@@ -4,6 +4,7 @@ import { dutyClash } from "../../campaign/allocation";
 import { MAX_TEAM } from "../../campaign/scavenge";
 import { CAR_SCRAP, CAR_SEATS, HOUR_MS, MAX_MECHANICS, TRAIL_HOURS, Travel, freshness, travelHours, tripFuel } from "../../campaign/sightings";
 import { buildSkill } from "../../campaign/staff";
+import { formatClock } from "../../geoscape/clock";
 import { $, addItem, choiceButton, segmented, sendState, summaryButton } from "../dom";
 import type { PanelSpec, Ui } from "../panel";
 import { fillTeam, teamNames } from "../people";
@@ -58,7 +59,8 @@ export function sightingsPanel(ui: Ui): PanelSpec {
       });
       addItem(list, b);
     }
-    if (!calls.length) list.innerHTML = `<li class="dim">No calls. Someone will see something soon enough.</li>`;
+    $("waitCall").hidden = !!calls.length;
+    if (!calls.length) list.innerHTML = `<li class="dim">${formatClock(now).date} · ${campaign.foodDays} full day${campaign.foodDays === 1 ? "" : "s"} of food remaining. ${campaign.foodDays < 2 ? '<strong class="bad">Food is low. Close and scavenge before waiting again if possible.</strong> ' : ""}The clock is paused. Waiting advances to the next day or an interruption, whichever comes first. People still eat and work. Close to use the city clock.</li>`;
 
     const call = calls.find((c) => c.id === callPick);
     const travelLabel = (by: Travel) => {

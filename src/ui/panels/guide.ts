@@ -6,7 +6,7 @@ import type { PanelSpec, Ui } from "../panel";
 import { face } from "./advisers";
 
 type Tab = "Alerts" | "Training" | "Library";
-export function guidePanel(ui: Ui, go: (target: Destination, call?: number, scout?: boolean) => void): PanelSpec {
+export function guidePanel(ui: Ui, go: (target: Destination, call: number | undefined, scout: boolean, opened: () => void) => void): PanelSpec {
   const list = $("guideList");
   const search = $("guideSearch") as HTMLInputElement;
   const tabs: Tab[] = ["Alerts","Training","Library"];
@@ -22,7 +22,7 @@ export function guidePanel(ui: Ui, go: (target: Destination, call?: number, scou
   search.oninput = draw;
   $("openGuide").addEventListener("click", () => {
     const c = ui.campaign;
-    tab = priority(c) ? "Alerts" : nextLesson(c) ? "Training" : "Library";
+    tab = priority(c) ? "Alerts" : (!c.bases.length || nextLesson(c)) ? "Training" : "Library";
     search.value = "";
     list.scrollTop = 0;
   });
@@ -66,10 +66,12 @@ export function guidePanel(ui: Ui, go: (target: Destination, call?: number, scou
     const item = document.createElement("article");
     item.innerHTML = `${attribution(a.topic)}<b>${escape(title)}</b><p>${escape(a.text)}</p>`;
     if (!$("open" + a.to).hidden) {
-      button(item, "Open " + destinations[a.to], () => {
+      button(item, step === "scout" ? "Choose scouting area" : step === "supplies" ? "Choose supply site" : "Open " + destinations[a.to], () => {
         const target = $("open" + a.to);
         if (target.hidden) return;
-        go(a.to, a.call, step === "scout");
+        go(a.to, a.call, step === "scout", attachHint);
+      });
+      function attachHint() {
         const header = document.querySelector<HTMLElement>("#close" + a.to)?.closest(".cardhead");
         if (!header) return;
         const note = document.createElement("div");
@@ -86,7 +88,7 @@ export function guidePanel(ui: Ui, go: (target: Destination, call?: number, scou
         header.after(note);
         header.closest(".card")!.scrollTop = 0;
         updateNote();
-      });
+      }
     }
     list.append(item);
     return item;
@@ -128,7 +130,10 @@ export function guidePanel(ui: Ui, go: (target: Destination, call?: number, scou
         });
       }
     } else {
-      if (!c.bases.length) list.append("Choose your city and establish the shelter to begin. ");
+      if (!c.bases.length) {
+        list.append("Choose a city and start the prologue. Your team guides you through the first night. Select Field help during combat to review the controls. After the report, establish your free shelter to unlock operations.");
+        return;
+      }
       else if (g.completed.length === order.length) list.append("First days complete. Revisit any lesson below. ");
       else button(list, g.paused ? "Resume tutorial" : "Pause tutorial", () => { g.paused = !g.paused; update(); });
       const steps = order.filter(k => !g.completed.includes(k)).concat(order.filter(k => g.completed.includes(k)));

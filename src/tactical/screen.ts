@@ -1,3 +1,4 @@
+import { tips, Tip, tipOrder, suggest } from "./coach";
 import { District, DISTRICTS } from "./district";
 import { arrivalIntel, budgetColor } from "./intel";
 import { bearing, Soundscape } from "./sound";
@@ -226,6 +227,8 @@ function refreshEvac(b: Battle) {
 
 $("evacSite").addEventListener("click", () => {
   if (!battle?.rescue || busy()) return;
+  seenTips.add("reports");
+  coach();
   const site = battle.rescue;
   const stops = site.people.flatMap((c,i) => c.status === "safe" || c.status === "dead" ? [] : [{
     p: c.status === "guided" || battle!.visible[battle!.map.idx(c.x,c.y,lvl(c))] ? c : reports[i],
@@ -308,6 +311,7 @@ function updateReserve(u: Unit | null, b: Battle) {
 function changeReserve() {
   if (!selected || busy()) return;
   const choice = reserveMode.value as FireMode | "";
+  if (choice) seenTips.add("reserve");
   if (choice) savedActions.set(selected.id, { mode: choice, turn: reserveTurn.checked });
   else savedActions.delete(selected.id);
   refreshReach();
@@ -516,6 +520,7 @@ function turnTo(t: Point) {
   const { reason } = battle.previewTurn(selected, t, held);
   if (reason) return toast(reason, true);
   mode = "move";
+  seenTips.add("facing");
   act(battle.face(selected.id, t, held));
 }
 
@@ -551,14 +556,25 @@ cam.onClick = (e) => {
   if (mode === "move") {
     const i = battle.map.idx(t.x, t.y, lvl(t));
     if (!reach || !Number.isFinite(reach.cost[i])) {
-      return toast(Number.isFinite(unrestricted?.cost[i]) ? "Move would use saved TU" : "Can't get there this turn", true);
+      const blocked = new Set(battle.units.filter(u => u !== selected && alive(u) && (u.side === "human" || battle!.isSeen(u)))
+        .map(u => battle!.map.idx(u.x,u.y,lvl(u))));
+      const route = battle.map.reach(selected, Infinity, blocked);
+      const cost = route.cost[i] + (selected.kneeling ? STAND_TU : 0);
+      if (Number.isFinite(unrestricted?.cost[i])) return toast(`Move costs ${cost} TU · ${selected.tu - savedTU(selected)} free · ${savedTU(selected)} reserved`, true);
+      if (cost > selected.tu && Number.isFinite(cost)) return toast(`Move costs ${cost} TU · ${selected.tu} available. Choose a nearer tile.`, true);
+      const clear = battle.map.reach(selected, Infinity, new Set());
+      const path = battle.map.route(clear.prev, t);
+      const ally = battle.humans.find(u => u !== selected && alive(u) && path.some(step => samePoint(step, u)));
+      return toast(ally ? ally.name + " is on the route. Move them first." : "No clear route. Check doors, floors and obstacles.", true);
     }
     if (samePoint(selected, t)) return;
+    seenTips.add("move");
     act(battle.move(id, t, savedTU(selected)));
   } else if (mode === "stun") {
     const a = visibleAlienAt(t);
     const p = a && battle.previewStun(id, a);
     if (!a || !p || p.reason) return toast(p?.reason ?? "Pick the alien", true);
+    seenTips.add("contact");
     act(battle.stun(id, a.id));
   } else if (mode === "heal") {
     const u = battle.unitAt(t);
@@ -568,6 +584,7 @@ cam.onClick = (e) => {
   } else {
     const p = battle.previewShot(id, t, mode);
     if (p.reason) return toast(p.reason, true);
+    seenTips.add("contact");
     act(battle.shoot(id, t, mode));
   }
   mode = "move";
@@ -967,7 +984,50 @@ function settle() {
 }
 
 // ---------- HUD ----------
+const seenTips = new Set<Tip>();
+let coaching = true;
+let activeTip: Tip = "reports";
+function coach() {
+  root.querySelector(".teachFocus")?.classList.remove("teachFocus");
+  const b = battle;
+  $("coach").hidden = !b || !!host?.prologue.mission || !!b.outcome;
+  if (!b || $("coach").hidden) return;
+  $("coachTip").hidden = $("coachNext").hidden = !coaching;
+  $("coachHide").textContent = coaching ? "Hide" : "Show tips";
+  if (!coaching || playing) return;
+  const people = b.rescue?.people ?? [];
+  if (people.some(p => p.status === "guided" || p.status === "safe")) {
+    seenTips.add("rescue");
+    seenTips.add("reports");
+  }
+  activeTip = suggest({
+    turn: b.turn, rescue: people.some(p => p.status !== "safe" && p.status !== "dead"),
+    danger: people.some(p => p.threatened && p.status !== "dead"),
+    bleeding: b.humans.some(p => alive(p) && !!p.wounds),
+    fallen: b.humans.some(p => !alive(p)),
+    contact: b.aliens.some(a => conscious(a) && b.isSeen(a)),
+    empty: !!selected?.weapon && !selected.ammo,
+  }, seenTips);
+  const [title,role,control,body] = tips[activeTip];
+  const speaker = b.humans.find(u => u.role === role && conscious(u)) ?? b.humans.find(conscious);
+  $("coachTip").innerHTML = `<strong>${title}</strong><small>${speaker ? escape(speaker.name) : "Field notes"}</small>${body}`;
+  if (control) root.querySelector(control)?.classList.add("teachFocus");
+  $("coachNext").textContent = activeTip === "hunt" ? "Review" : "Next tip";
+}
+$("coachNext").onclick = () => {
+  if (activeTip === "hunt") seenTips.clear();
+  else seenTips.add(activeTip);
+  coach();
+};
+$("coachHide").onclick = () => { coaching = !coaching; coach(); };
+$("coachHelp").onclick = () => {
+  if (busy()) return;
+  modal("First night · Field help", tipOrder.map(k =>
+    `<details class="howto" ${activeTip === k ? "open" : ""}><summary>${tips[k][0]}</summary><p>${tips[k][3]}</p></details>`
+  ).join(""), [{ label: "Back to battle", go: true, run: refreshHud }]);
+};
 function refreshHud() {
+  coach();
   const b = battle;
   if (!b) return;
   const roster = $("roster");
@@ -1174,6 +1234,7 @@ function brief(p: Prologue) {
      <p>Something came down near the junction three hours ago. The police cordon is gone.
      Four of you are left, hiding in a building on the corner. It's been hunting you all night, and it's getting closer.</p>
      ${districtBrief(p)}
+     <p>District changes the streets and cover. The star marks your leader. Choose a portrait to control that survivor. Field help stays available throughout the fight, even with tips off.</p>
      <p>Turn the tables: kill it, or knock it out with the baton and take it alive, and take whatever it's carrying.</p>
      <ul class="squadlist">${squad.join("")}</ul>
      <details class="howto"><summary>How it plays</summary>
@@ -1253,14 +1314,14 @@ function results(o: Outcome) {
   }
   modal(
     t.title,
-    `<p>${t.text}</p>${rescueLine}
+    `<p>${o === "fled" && rescued ? "You got out without the alien. The people you helped know what happened tonight." : t.text}</p>${rescueLine}
      ${recovered.length ? `<h2>Recovered</h2><ul class="spoillist">${recovered.map((r) => `<li>${r}</li>`).join("")}</ul>` : ""}
      <h2>Survivors</h2><ul class="squadlist">${roll}</ul>
-     <p class="dim">${won ? `The resistance begins here in ${escape(host!.prologue.city.name)}. The survivors are ready to get to work.` : "The war starts anyway, without anything to show for tonight."}</p>`,
+     <p class="dim">${won ? `The resistance begins here in ${escape(host!.prologue.city.name)}. The survivors are ready to get to work.` : "You need somewhere safe to regroup. Establish your first shelter in the city."}</p>`,
     won
       ? [{ label: host?.cityMode ? "Continue to the city" : "Continue to the geoscape", go: true, run: () => host?.finish(result) }]
       : [
-          { label: "Go on without it", run: () => host?.finish(result) },
+          { label: "Continue to the city", run: () => host?.finish(result) },
           { label: "Try again", go: true, run: () => host?.retry() },
         ],
   );
@@ -1597,7 +1658,11 @@ $("tlResults").addEventListener("click", closeTimeline);
 for (const btn of $("actions").querySelectorAll<HTMLButtonElement>("button[data-mode]")) {
   btn.addEventListener("click", () => !busy() && setMode(btn.dataset.mode as Mode));
 }
-$("kneel").addEventListener("click", () => !busy() && selected && act(battle!.kneel(selected.id)));
+$("kneel").addEventListener("click", () => {
+  if (busy() || !selected) return;
+  seenTips.add("cover");
+  act(battle!.kneel(selected.id));
+});
 $("reload").addEventListener("click", () => !busy() && selected && act(battle!.reload(selected.id)));
 $("nextUnit").addEventListener("click", () => !busy() && nextUnit());
 function confirmDeparture(finalTurn: boolean, leave: () => void) {
@@ -1719,6 +1784,8 @@ window.addEventListener("resize", resize);
 export function openCombat(h: CombatHost): void {
   stopSound();
   savedActions.clear();
+  seenTips.clear();
+  coaching = ($("teachOpening") as HTMLInputElement).checked;
   host = h;
   battle = h.prologue.battle;
   reportIndex = 0;

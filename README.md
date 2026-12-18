@@ -7,6 +7,34 @@ tracking contacts, building bases and managing the war) and **tactical combat** 
 See [Campaign progression and country liberation](docs/design/campaign-progression.md) for the
 planned expansion from one city to a global resistance network.
 
+## From the first night to the shelter
+
+Choose a home city, survival preset and whether to show first-night tips. The prologue
+uses the current squad to explain controls as you play. Use **Next tip** to move on,
+**Hide** to fold tips away and **Field help** to look things up. A report, movement,
+turning and reserving a shot can advance the tips in any order. You can still withdraw,
+retry or skip the prologue.
+
+After the first night, **Establish base** is the only city action. Founding is free.
+The shelter opens with **Operations**. Start **First days** there, or choose an activity
+and a destination on the paused map. Cancelling returns to planning. Selecting a site
+opens the team screen and does not dispatch anyone. The usual city shortcuts remain
+available after founding. If Sightings is empty, wait up to one day at a time and
+check the food readout between waits.
+
+## Survivor relationships
+
+In **Staff & research**, expand **Relationships** under a survivor or a former team member.
+People remember the first night, shared battles, trips, shifts together on active construction
+or research projects, and medical care. Each pair progresses from acquaintances to trusted
+partners, friends and close friends. Team selection flags trusted partners. Advisers recall
+shared experiences and may speak about friends who never came back. These ties leave combat
+stats and loyalty unchanged.
+
+There are 28 portraits. Existing faces stay assigned, and recruits avoid reusing a departed
+survivor's portrait while alternatives remain. Older saves begin tracking relationships
+from their next shared experience.
+
 ## Field manual
 
 Open **Field manual** from City command or the Geoscape. The clock waits while you read.

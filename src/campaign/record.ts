@@ -62,6 +62,7 @@ export function fillRecord(r: Partial<ServiceRecord> | undefined, day: number, h
 
 /** Someone who is no longer with you, and why. Their record stays. */
 export interface Departed {
+  portraitId?: number;
   id: number;
   name: string;
   role: string;

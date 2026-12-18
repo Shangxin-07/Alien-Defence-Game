@@ -1,7 +1,11 @@
+import { tipOrder, tips } from "../tactical/coach";
 import { subjects, topics, Topic } from "./advisers";
 
 interface Page { topic: Topic; title: string; body: string }
 const pages: Page[] = [
+  { topic: "building", title: "First shelter and operations",
+    body: "After the prologue, establish your free base. Open Operations to select an activity. Choose a location on the paused city map, then check the team before sending anyone. To dig underground, convert your front building to an access point, then build a shaft and fit stairs." },
+  ...tipOrder.map(key => ({ topic: key === "bleed" ? "medical" as const : "combat" as const, title: "First night · " + tips[key][0], body: tips[key][3] })),
   ...subjects.map(topic => ({ topic, title: topics[topic].title, body: topics[topic].help })),
   { topic: "combat", title: "Turning, time units and reaction fire",
     body: "Right-click to turn. Each 45° costs 1 TU. A straight step costs 4 TU and a diagonal 6, with extra costs for obstacles. Kneeling costs 4 and standing 8. Use the shot reserve before moving. Remaining TU and reactions decide who can interrupt enemy activity." },
@@ -25,6 +29,8 @@ const pages: Page[] = [
     body: "At 40 trust the city offers $1 million immediately and every 30 days. Use Regional operations to help the nearby town. Its agreement opens a second base for $600,000. Keep a team available for home calls." },
   { topic: "diplomacy", title: "Political map and liberation",
     body: "Survey countries to reveal conditions. For foreign missions, secure a regional agreement and maintain 20 home trust. Dispatch within three days of an invitation. Survey again to confirm liberation. At home you also need the regional base and an operating city service." },
+  { topic: "community", title: "Relationships and shared memories",
+    body: "Open Staff & research and expand Relationships under a survivor. Shared battles, trips, shifts on active projects and medical care bring people closer. Team lists show trusted partners. Departed survivors remain in their friends’ records." },
   { topic: "community", title: "Advisers, deputies and field notes",
     body: "Open Survivor advisers to choose a lead or leave selection on Automatic. Skills, experience, background, perks and assignments count. Deputies cover absences. Field notes keep instructions available if everyone is away." },
 ];

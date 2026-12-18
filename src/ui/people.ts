@@ -1,3 +1,4 @@
+import { connections, strength } from "../campaign/bonds";
 import { DUTY_NAMES, Duty, dutyClash, dutyList, jobDuty } from "../campaign/allocation";
 import { describeKit, noKit } from "../campaign/armoury";
 import type { Campaign } from "../campaign/campaign";
@@ -75,7 +76,8 @@ export function fillTeam(list: HTMLElement, campaign: Campaign, pick: TeamPick) 
     box.checked = team.has(p.id);
     box.disabled = !free || (!box.checked && team.size >= pick.max);
     li.querySelector("b")!.textContent = p.name;
-    li.querySelector(".dim")!.textContent = p.role;
+    const partner = connections(campaign,p.id,campaign.staff).find(x => team.has(x.person.id) && strength(x.bond) >= 4);
+    li.querySelector(".dim")!.textContent = p.role + (partner ? " · Trusts " + partner.person.name : "");
     const stationed = campaign.bases.length > 1 ? campaign.bases.find(b => b.id === p.base)?.name + " · " : "";
     const state = p.away ? "already out" : !fitToWork(p) ? "too hurt" : `${JOB_NAMES[p.job].toLowerCase()} now`;
     const kit = pick.showKit ? ` · HP ${p.health}/${p.stats.health} · ${describeKit(p.kit ?? noKit())}${kitWarn(campaign, p)}` : "";

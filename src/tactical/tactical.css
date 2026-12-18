@@ -462,3 +462,14 @@
 }
 .scene-options label { display: flex; align-items: center; gap: 4px; cursor: pointer; }
 .scene-options input { accent-color: var(--coast); }
+
+#coach { padding: 6px; background: #132939; border-left: 2px solid var(--amber); }
+#coachTip { font-size: 12px; line-height: 1.38; }
+#coachTip strong, #coachTip small { display: block; color: var(--border); }
+#coachTip small { color: var(--coast); margin-bottom: 3px; }
+.coachTools { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
+#coach .coachTools button { padding: 4px; font-size: 10px; letter-spacing: normal; }
+#combatScreen .teachFocus { outline: 2px solid var(--amber); outline-offset: 1px; }
+@media (max-width: 720px), (max-height: 500px) {
+  .combat .mission:has(#coach:not([hidden])) { width: min(42vw,210px); max-height: 44vh; overflow: auto; touch-action: pan-y; }
+}

@@ -1,3 +1,4 @@
+import { destinationsFor, Plan, plans, shelterStory } from "../campaign/opening";
 import { briefFor } from "../missions";
 import type { Campaign, BaseRecord } from "../campaign/campaign";
 import { AREAS, areaOf } from "../campaign/threat";
@@ -8,6 +9,7 @@ import "./city.css";
 
 interface CityActions {
   found(city: City): void;
+  order?: { plan: Plan; choose(id: number): void };
   enterBase(base: BaseRecord): void;
   scavenge(id: number | "search", area?: number): void;
   respond(id: number): void;
@@ -87,13 +89,39 @@ export function renderCity(c: Campaign, city: City, actions: CityActions) {
     return b;
   }
   const base = c.bases[0];
+  $("shelterGoal").hidden = !!base;
+  $("mapOrder").hidden = !actions.order;
   if (!base) {
-    pin(4, "home founding", "Hidden shelter", "Establish base", () => actions.found(city));
+    $("shelterStory").textContent = shelterStory(c.prologue);
+    $("claimShelter").onclick = () => actions.found(city);
     $("cityStatus").textContent = "Free to establish · Clock paused until founded";
     return;
   }
-  pin(4, "home", "Open base", base.name, () => actions.enterBase(base));
   const slots = [0, 2, 3, 5, 6, 8];
+  const order = actions.order;
+  if (order) {
+    const choices = destinationsFor(c, order.plan);
+    $("orderTitle").textContent = plans[order.plan][0];
+    $("orderHelp").textContent = plans[order.plan][1] + " Clock paused.";
+    AREAS.forEach((name,i) => {
+      const group = choices.filter(choice => choice.area === i);
+      if (!group.length) return;
+      const stack = document.createElement("div");
+      stack.className = "orderSites";
+      stack.style.gridArea = (1 + Math.floor(slots[i]/3)) + " / " + (1 + slots[i]%3);
+      for (const choice of group) {
+        const b = pin(slots[i], order.plan === "respond" ? "urgent" : "supply", name, choice.label, () => order.choose(choice.id));
+        const detail = document.createElement("span");
+        detail.className = "risk";
+        detail.textContent = choice.detail;
+        b.append(detail);
+        stack.append(b);
+      }
+      pins.append(stack);
+    });
+    return;
+  }
+  pin(4, "home", "Open base", base.name, () => actions.enterBase(base));
   AREAS.forEach((name, i) => {
     const place = c.places.find(p => areaOf(p) === i);
     const estimate = c.assessment(i);

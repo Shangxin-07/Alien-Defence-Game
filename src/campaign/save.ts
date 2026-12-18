@@ -1,3 +1,4 @@
+import { Bonds, loadBonds } from "./bonds";
 import { Guide, loadGuide, syncGuide } from "./guide";
 import { Advisers, newAdvisers, syncAdvisers, subjects, voices, voiceOf } from "./advisers";
 import { assignPortraits } from "../tactical/portraits";
@@ -59,6 +60,7 @@ export interface SavedCampaign {
   politics?: Politics;
   advisers?: Advisers;
   guide?: Guide;
+  bonds?: Bonds;
   survival?: Survival;
   localAid?: string;
   trust?: number;
@@ -96,6 +98,7 @@ export function toSave(c: Campaign): SavedCampaign {
     politics: c.politics,
     advisers: c.advisers,
     guide: c.guide,
+    bonds: c.bonds,
     region: { ...c.region, town: c.town },
     survival: c.survival,
     localAid: c.localAid,
@@ -261,7 +264,8 @@ export function restore(c: Campaign, data: SavedCampaign): void {
     p.gender ??= genderFor(p.name);
     if (!p.voice || !voices.includes(p.voice)) p.voice = voiceOf({ ...p, voice: undefined });
   }
-  assignPortraits(c.staff);
+  assignPortraits(c.staff, c.gone);
+  c.bonds = loadBonds(c, data.bonds);
   c.guide = loadGuide(data.guide);
   syncGuide(c);
   const saved = data.advisers;

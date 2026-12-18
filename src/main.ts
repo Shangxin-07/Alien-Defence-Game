@@ -3,6 +3,7 @@ import { politicalPanel } from "./ui/politics";
 import { politicalLayer } from "./geoscape/politicalLayer";
 import { byCountry, countryAt, homeCountry } from "./geoscape/countries";
 import { nationalRun, sponsors, SUPPORT } from "./campaign/politics";
+import { destinationsFor, Plan } from "./campaign/opening";
 import { renderCity } from "./ui/city";
 import { CampaignStorage } from "./campaign/storage";
 import { saveControls } from "./ui/saves";
@@ -133,11 +134,16 @@ const regional = new Panel(regionPanel(host, () => {
   regional.hide();
   enterBase(campaign.bases[1]);
 }));
-const guide = new Panel(guidePanel(host, (target, call, scout) => {
+const guide = new Panel(guidePanel(host, (target, call, scout, opened) => {
   guide.hide();
+  if (inCity() && campaign.bases.length) {
+    if (target === "Scavenge") return planTrip(scout ? "scout" : "supplies", opened);
+    if (target === "Sightings" && !call && campaign.openCalls.length) return planTrip("respond", opened);
+  }
   if (target === "Sightings") sightings.show(call);
   else if (target === "Scavenge") scavenging.show(scout ? "search" : campaign.places[0]?.id);
   else $("open" + target).click();
+  opened();
 }));
 const staffWindow = new Panel(staffPanel(host));
 const advisers = new Panel(adviserPanel(host, id => {
@@ -173,6 +179,7 @@ $("openPolitics").onclick = () => {
   resize();
 };
 let activeBase: BaseRecord | undefined;
+let order: { plan: Plan; choose(id: number): void } | undefined;
 const inCity = () => !!campaign.homeCity && !surveying;
 const geoButtons = document.querySelectorAll<HTMLButtonElement>(".lockedGeo");
 for (const button of geoButtons) {
@@ -419,7 +426,7 @@ function refreshBases() {
   $("grantStatus").textContent = "Government grant · " + money(GRANT + sponsors(campaign)*SUPPORT) + " in " + campaign.nextGrant + "d";
   if (campaign.homeCity && inCity()) {
     renderCity(campaign, campaign.homeCity, {
-      found, enterBase, scavenge: (id, area) => scavenging.show(id, area), respond: id => sightings.show(id),
+      found, enterBase, order, scavenge: (id, area) => scavenging.show(id, area), respond: id => sightings.show(id),
     });
     return;
   }
@@ -494,6 +501,8 @@ function refresh() {
   $("phaseLabel").textContent = campaign.sponsored ? "Reclamation  /  02" : "Local resistance  /  01";
   for (const button of geoButtons) button.setAttribute("aria-disabled", String(!campaign.sponsored));
   screen.classList.toggle("cityMode", local);
+  screen.classList.toggle("founding", local && !campaign.bases.length);
+  screen.classList.toggle("planning", local && !!order);
   screen.classList.toggle("choosingCity", choosingCity());
   $("origin").hidden = !choosingCity();
   $("replayPrologue").hidden = choosingCity();
@@ -518,6 +527,7 @@ function found(ll: LatLon) {
   toast(`${b.name} founded${b.city ? ` under ${b.city}` : ""}`);
   if (first) setRate(5);
   refresh();
+  if (first && campaign.homeCity) { enterBase(b); showDesk(); }
 }
 
 function completed(done: Completion[]) {
@@ -537,6 +547,7 @@ function completed(done: Completion[]) {
 // ---------- Base screen ----------
 function enterBase(b: BaseRecord) {
   activeBase = b;
+  $("operations").hidden = !campaign.homeCity;
   host.leaveGlobe();
   $("nav").textContent = campaign.homeCity ? "City" : "Geoscape";
   $("baseGeo").hidden = !campaign.homeCity;
@@ -574,6 +585,7 @@ function enterBase(b: BaseRecord) {
 }
 
 function leaveBase(b: BaseRecord) {
+  desk.close();
   activeBase = undefined;
   campaign.settle(b);
   persist();
@@ -583,6 +595,83 @@ function leaveBase(b: BaseRecord) {
   host.returnToGlobe();
   refresh();
 }
+
+// Operations start at the shelter. Map selection never spends time or commits a team.
+const desk = $("operationDesk") as HTMLDialogElement;
+function showDesk() {
+  if (!activeBase) return;
+  $("deskBase").textContent = activeBase.name + " · " + campaign.homeCity?.name;
+  $("deskBrief").textContent = "We have shelter. We're feeding " + campaign.mouths + " people with " +
+    campaign.foodDays + " full day" + (campaign.foodDays === 1 ? "" : "s") + " of food. Start with First days or choose an activity. Time waits here.";
+  const calls = campaign.openCalls.length;
+  $("deskCallsHint").textContent = calls ? calls + " open · Choose a report on the map" : "No reports · Check the radio or wait";
+  desk.showModal();
+}
+$("operations").onclick = showDesk;
+$("deskBuild").onclick = $("closeDesk").onclick = () => desk.close();
+
+function planTrip(plan: Plan, opened?: () => void) {
+  const from = activeBase;
+  if (from) { surveying = false; leaveBase(from); }
+  const choices = destinationsFor(campaign, plan);
+  if (!choices.length) {
+    if (plan === "respond") sightings.show();
+    else {
+      scavenging.show("search");
+      toast("Known sites are empty. Scout for new supplies.");
+    }
+    opened?.();
+    return;
+  }
+  order = { plan, choose(id) {
+    order = undefined;
+    refresh();
+    if (plan === "respond") sightings.show(id);
+    else if (plan === "recovery") recovery.show(id);
+    else if (plan === "scout") scavenging.show("search", id);
+    else scavenging.show(id);
+    opened?.();
+    if (plan === "scout" || plan === "supplies") {
+      const target = plan === "scout" ? $("areaPicker") : $("siteList").querySelector('[aria-pressed="true"]') ?? $("siteList");
+      target.scrollIntoView({block:"center"});
+    }
+  }};
+  $("cancelOrder").onclick = () => {
+    order = undefined;
+    refresh();
+    if (from) { enterBase(from); showDesk(); }
+    else if (opened) { guide.show(); $("guideTraining").click(); }
+    else sightings.show();
+  };
+  refresh();
+}
+$("deskSupplies").onclick = () => planTrip("supplies");
+$("deskScout").onclick = () => planTrip("scout");
+$("deskCalls").onclick = () => planTrip("respond");
+$("deskRecovery").onclick = () => planTrip("recovery");
+for (const target of ["Staff","Armoury","Guide"]) {
+  $("desk" + target).onclick = () => {
+    if (!activeBase) return;
+    surveying = false;
+    leaveBase(activeBase);
+    $("open" + target).click();
+    if (target === "Guide") $("guideTraining").click();
+  };
+}
+$("waitCall").onclick = () => {
+  if (campaign.openCalls.length || !campaign.bases.length) return;
+  sightings.hide();
+  setRate(0);
+  const finished = campaign.advanceDays(1, true);
+  clock.time = campaign.time;
+  persist();
+  completed(finished);
+  refresh();
+  updateHud();
+  if (campaign.ambush || campaign.recognitionPending) return;
+  if (campaign.openCalls.length && inCity()) planTrip("respond");
+  else sightings.show();
+};
 
 // ---------- Prologue and new campaigns ----------
 $("replayPrologue").addEventListener("click", () => playPrologue(host));
@@ -663,7 +752,7 @@ function frame(now: number) {
   const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
   last = now;
   requestAnimationFrame(frame);
-  if (screen.hidden || !$("recognition").hidden || saves.open || sightings.isOpen || trust.isOpen || threats.isOpen || recovery.isOpen || community.isOpen || regional.isOpen || advisers.isOpen || guide.isOpen) {
+  if (screen.hidden || order || !$("recognition").hidden || saves.open || sightings.isOpen || trust.isOpen || threats.isOpen || recovery.isOpen || community.isOpen || regional.isOpen || advisers.isOpen || guide.isOpen) {
     if (clock.rate > 5) setRate(5);
     return;
   }

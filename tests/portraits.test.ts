@@ -18,10 +18,10 @@ describe("portraits", () => {
   it("always matches a person's gender, even past the faces there are", () => {
     const roles = ["Police officer", "Army reservist", "Security guard", "Paramedic", "Builder", "Mechanic", "Drifter"];
     for (const g of ["female", "male"] as const) {
-      const squad = Array.from({ length: 9 }, (_, i) => person(i, `Name ${i}`, roles[i % roles.length], g));
+      const squad = Array.from({ length: 17 }, (_, i) => person(i, `Name ${i}`, roles[i % roles.length], g));
       const faces = assignFaces(squad);
       for (const f of faces.values()) expect(faceGender(f)).toBe(g);
-      expect(new Set(faces.values()).size).toBe(6);
+      expect(new Set(faces.values()).size).toBe(14);
     }
   });
 
@@ -32,9 +32,9 @@ describe("portraits", () => {
   });
 
   it("still gives everyone a face when there are more people than faces", () => {
-    const crowd = Array.from({ length: 15 }, (_, i) => person(i, `Person ${i}`, "Drifter"));
+    const crowd = Array.from({ length: 34 }, (_, i) => person(i, `Person ${i}`, "Drifter", i % 2 ? "male" : "female"));
     const faces = assignFaces(crowd);
-    expect(faces.size).toBe(15);
+    expect(faces.size).toBe(34);
     expect(new Set(faces.values()).size).toBe(FACES.length);
   });
 

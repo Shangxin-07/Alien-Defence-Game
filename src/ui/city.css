@@ -194,3 +194,38 @@
   #politics { top: auto; bottom: 6px; left: 6px; right: 6px; width: auto; max-height: 42vh; }
   .political .br { top: 138px; bottom: auto; }
 }
+
+/* One objective before founding. Only destinations while choosing an order. */
+#globeScreen:is(.founding,.planning) > .hud,
+#globeScreen:is(.founding,.planning) #cityMap footer,
+#globeScreen.founding #cityPins, #globeScreen.planning #cityMap header { display: none; }
+#globeScreen:is(.founding,.planning) #cityMap { inset: 0; }
+#shelterGoal, #operationDesk, #mapOrder {
+  background: #081827f7; border: 1px solid var(--line); border-top: 3px solid var(--amber);
+  color: var(--ink); padding: 20px; font: 14px/1.55 var(--mono); box-shadow: 0 18px 60px #0009;
+}
+#shelterGoal, #operationDesk { width: min(92vw, 540px); max-height: 88vh; overflow: auto; }
+#shelterGoal { position: absolute; top: 50%; left: 50%; translate: -50% -50%; z-index: 2; }
+#shelterGoal h2, #operationDesk h2 { font: bold 22px var(--display); margin: 5px 0; color: var(--border); }
+#operationDesk { margin: auto; }
+#operationDesk::backdrop { background: #030d17a8; }
+#operationDesk summary { cursor: pointer; color: var(--coast); }
+#operationDesk details { margin: 12px 0; }
+#deskBase { color: var(--coast); letter-spacing: .1em; }
+.deskGrid { display: grid; gap: 6px; grid-template-columns: repeat(2, minmax(0,1fr)); }
+.base .deskGrid button { text-align: left; padding: 10px; color: var(--border); font-weight: bold; }
+.base .deskGrid small { display: block; color: var(--ink); font: 12px/1.35 var(--mono); text-transform: none; letter-spacing: 0; }
+#deskGuide, #operations { border-color: var(--amber); color: var(--amber); }
+#mapOrder { display: flex; align-items: center; gap: 14px; width: min(92vw, 790px); margin: 12px auto; padding: 12px; }
+#mapOrder strong { color: var(--amber); }
+#mapOrder button { margin-left: auto; }
+.planning #cityPins { inset: 112px 4% 12px; grid-template: repeat(3,minmax(0,1fr)) / repeat(3,minmax(0,1fr)); }
+.orderSites { max-height: 100%; width: 100%; display: grid; gap: 5px; justify-items: center; overflow: auto; }
+#globeScreen.planning #cityPins .cityPin { width: min(100%,240px); grid-area: auto !important; }
+.orderSites .cityPin::after { display: none; }
+@media (max-width: 640px), (max-height: 550px) {
+  #mapOrder { font-size: 12px; line-height: 1.2; padding: 6px; gap: 6px; }
+  .planning #cityPins { display: flex; flex-wrap: wrap; gap: 6px; align-content: start; overflow: auto; }
+  .orderSites { width: 48%; max-height: none; }
+  #operationDesk { padding: 10px; }
+}

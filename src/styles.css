@@ -390,3 +390,8 @@ button:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
 #guideList { overflow-y: auto; max-height: 58vh; overscroll-behavior: contain; }
 #guideModal .card { min-width: 0; grid-template-columns: minmax(0, 1fr); }
 #guideModal .cardhead { flex-wrap: wrap; }
+
+.relationships { margin-top: 4px; font-size: 12px; }
+.relationships summary { color: var(--coast); cursor: pointer; }
+.relationships > div { display: flex; align-items: center; padding: 6px 0; border-top: 1px solid var(--line); }
+.relationships strong { color: var(--border); }

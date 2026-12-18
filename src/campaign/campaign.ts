@@ -12,6 +12,7 @@ import { fixedSite } from "../missions";
 import { CALM_DAYS, newRecovery, REPAIR_COST, SERVICES } from "./recovery";
 import { AREAS, ThreatState, areaOf, assess, createThreat, incident, observe as observeArea } from "./threat";
 import { RECOGNITION_TRUST, MissionImpact, NEGLECT, TrustEntry, missionTrust, signed, standing } from "./trust";
+import { Bonds, share, sharedShifts } from "./bonds";
 import { loadGuide } from "./guide";
 import { newAdvisers, voiceOf } from "./advisers";
 import { assignPortraits } from "../tactical/portraits";
@@ -152,6 +153,7 @@ export class Campaign {
   politics = newPolitics();
   advisers = newAdvisers();
   guide = loadGuide();
+  bonds: Bonds = {};
 
   get town() {
     if (!this.sponsored || !this.homeCity || !this.bases.length) return undefined;
@@ -874,6 +876,7 @@ export class Campaign {
       const walked = alive.get(id);
       if (d && walked) this.afterFight(p, d, walked.health / p.stats.health);
     }
+    share(this, run.team, "fights");
     for (const p of dead) {
       this.depart(p, true, evac ? "Lost during evacuation" : `Killed ${run.call ? run.call.place : `on a run to ${runWhere(run)}`}`);
       this.staff.splice(this.staff.indexOf(p), 1);
@@ -982,7 +985,7 @@ export class Campaign {
     this.wearInnate(p, settle(p));
     p.voice = voiceOf(p);
     this.staff.push(p);
-    assignPortraits(this.staff);
+    assignPortraits(this.staff, this.gone);
   }
 
   /**
@@ -1055,11 +1058,11 @@ export class Campaign {
 
   /** Writes someone into the roll of those who've gone. Call before taking them off the staff. */
   private depart(p: Person, died: boolean, how: string) {
-    this.gone.push({ id: p.id, name: p.name, role: p.role, day: this.day, died, how, record: this.rec(p) });
+    this.gone.push({ id: p.id, portraitId: p.portraitId, name: p.name, role: p.role, day: this.day, died, how, record: this.rec(p) });
   }
 
   /** Brings a run home with a share of what it found. */
-  private endRun(run: Run, share = 1) {
+  private endRun(run: Run, fraction = 1) {
     if (run.transferTo !== undefined) {
       const p = this.person(run.team[0])!;
       p.base = run.transferTo;
@@ -1069,8 +1072,9 @@ export class Campaign {
       this.quartermaster();
       return;
     }
+    if (!run.ambush && fraction > 0) share(this, run.team, "runs");
     const kept = emptySupplies();
-    addSupplies(kept, run.loot, share);
+    addSupplies(kept, run.loot, fraction);
     // Arms are sorted onto the armoury shelves.
     const arms = Array.from({ length: kept.arms }, () => rollArms(this.rand));
     this.stock(arms);
@@ -1265,7 +1269,7 @@ export class Campaign {
   /**
    * Takes on the people who walked out of the prologue, once. A volunteer keeps the shelter going if nobody survived.
    */
-  enlist(people: (Omit<Person, "id" | "base" | "job"> & { deeds?: Deeds })[], fallen: { name: string; role: string; deeds: Deeds }[] = []): void {
+  enlist(people: (Omit<Person, "id" | "base" | "job"> & { deeds?: Deeds })[], fallen: { name: string; role: string; deeds: Deeds; portraitId?: number }[] = []): void {
     if (this.staff.length) return;
     const base = this.bases[0]?.id ?? null;
     const city = this.prologue?.city;
@@ -1288,12 +1292,16 @@ export class Campaign {
       // The first night taught them something too, and may have cost them.
       if (deeds) this.afterFight(joined, deeds, joined.health / joined.stats.health);
     });
+    const firstGroup = this.staff.filter(p => p.record?.fights).map(p => p.id);
     // The ones who didn't make it out are remembered too.
     for (const f of fallen) {
       const record = firstNight(f.deeds);
       record.how = city ? `There in ${city} on the first night` : "There on the first night";
-      this.gone.push({ id: 0, name: f.name, role: f.role, day: this.day, died: true, how: city ? `Killed in ${city} on the first night` : "Killed on the first night", record });
+      const id = this.ids.person++;
+      firstGroup.push(id);
+      this.gone.push({ id, portraitId: f.portraitId, name: f.name, role: f.role, day: this.day, died: true, how: city ? `Killed in ${city} on the first night` : "Killed on the first night", record });
     }
+    share(this, firstGroup, "firstNight");
     this.quartermaster();
   }
 
@@ -1391,6 +1399,7 @@ export class Campaign {
   /** One day of everyone's work: healing, research and the building sites. `day` is the day it ends on. */
   private workDay(day: number): Completion[] {
     this.today = day;
+    sharedShifts(this);
     const opening = { food: this.supplies.food, medicine: this.supplies.medicine };
     // What everyone at home spends the day on, before anything changes it.
     for (const p of this.staff) {
@@ -1407,6 +1416,7 @@ export class Campaign {
     }
     this.eat();
     dailyCare(this.staff, this.supplies, (nurse, p) => {
+      if (nurse.base === p.base) share(this, [nurse.id, p.id], "care");
       const record = nurse.record;
       if (record) record.treatments = (record.treatments ?? 0) + 1;
       this.improve(nurse, NURSED, `nursed:${p.id}`);

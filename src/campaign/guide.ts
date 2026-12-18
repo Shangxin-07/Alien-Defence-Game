@@ -59,9 +59,9 @@ export const lessons = {
   supplies: { title: "Bring in supplies", topic: "supplies", to: "Scavenge",
     text: "Select a stocked site, choose a team and send a short supply run. Leave someone behind to answer calls. Advance time to bring the team home." },
   scout: { title: "Scout a neighbourhood", topic: "intelligence", to: "Scavenge",
-    text: "Choose the search option, pick a neighbourhood and send one or two scouts. Check Threat reports when they return." },
+    text: "Choose a neighbourhood on the map, then send one or two scouts. Check Threat reports when they return." },
   respond: { title: "Answer a call", topic: "combat", to: "Sightings",
-    text: "Advance time until a call comes in. Compare the objective and travel times, then dispatch a team. Keep TU for a shot when moving." },
+    text: "With no calls, use Wait in Sightings or close it and advance the city clock. Compare the objective and travel times, then dispatch a team. Keep TU for a shot when moving." },
   trust: { title: "Check local support", topic: "community", to: "Trust",
     text: "Open Local trust to review reports. Check Community service for ways to earn trust between calls. At 40 trust the government offers support." },
 } satisfies Record<string, Advice & { title: string }>;

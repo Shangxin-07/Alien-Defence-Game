@@ -26,24 +26,49 @@ import bruteLeader from "../art/alien-brute-commander.webp";
 import shade from "../art/alien-shade.webp";
 import shadeLeader from "../art/alien-shade-commander.webp";
 
-/** Every face, in a fixed order. */
-export const FACES = [policeA, policeB, reservistA, reservistB, guardA, guardB, medicA, medicB, drifterA, drifterB, drifterC, drifterD];
+import builderf from "../art/person-builder-f.webp";
+import mechanicf from "../art/person-mechanic-f.webp";
+import teacherf from "../art/person-teacher-f.webp";
+import chemistf from "../art/person-chemist-f.webp";
+import nursef from "../art/person-nurse-f.webp";
+import soldierf from "../art/person-soldier-f.webp";
+import shopkeeperf from "../art/person-shopkeeper-f.webp";
+import localf from "../art/person-local-f.webp";
+import builderm from "../art/person-builder-m.webp";
+import mechanicm from "../art/person-mechanic-m.webp";
+import teacherm from "../art/person-teacher-m.webp";
+import chemistm from "../art/person-chemist-m.webp";
+import nursem from "../art/person-nurse-m.webp";
+import soldierm from "../art/person-soldier-m.webp";
+import shopkeeperm from "../art/person-shopkeeper-m.webp";
+import localm from "../art/person-local-m.webp";
+
+/** Saved portrait IDs index this list. Append only. */
+export const FACES = [policeA, policeB, reservistA, reservistB, guardA, guardB, medicA, medicB, drifterA, drifterB, drifterC, drifterD,
+  builderf, mechanicf, teacherf, chemistf, nursef, soldierf, shopkeeperf, localf,
+  builderm, mechanicm, teacherm, chemistm, nursem, soldierm, shopkeeperm, localm];
 
 /** Who is in each picture. */
-const WOMEN = [policeA, reservistB, guardB, medicB, drifterB, drifterD];
-const MEN = [policeB, reservistA, guardA, medicA, drifterA, drifterC];
+const WOMEN = [policeA, reservistB, guardB, medicB, drifterB, drifterD, builderf, mechanicf, teacherf, chemistf, nursef, soldierf, shopkeeperf, localf];
+const MEN = [policeB, reservistA, guardA, medicA, drifterA, drifterC, builderm, mechanicm, teacherm, chemistm, nursem, soldierm, shopkeeperm, localm];
 
 /** Which faces suit a job, best first, by gender. Anyone else draws from the drifters. */
 const BY_ROLE: Record<string, Record<Gender, string[]>> = {
   "Police officer": { female: [policeA], male: [policeB] },
   "Army reservist": { female: [reservistB], male: [reservistA] },
-  Soldier: { female: [reservistB], male: [reservistA] },
+  Soldier: { female: [soldierf, reservistB], male: [soldierm, reservistA] },
   "Security guard": { female: [guardB], male: [guardA] },
   Paramedic: { female: [medicB], male: [medicA] },
-  Nurse: { female: [medicB], male: [medicA] },
-  Mechanic: { female: [drifterB, drifterD], male: [drifterC] },
+  Builder: { female: [builderf], male: [builderm] },
+  Mechanic: { female: [mechanicf], male: [mechanicm] },
+  Teacher: { female: [teacherf], male: [teacherm] },
+  Chemist: { female: [chemistf], male: [chemistm] },
+  Nurse: { female: [nursef], male: [nursem] },
+  Electrician: { female: [builderf], male: [builderm] },
+  "Shop worker": { female: [shopkeeperf], male: [shopkeeperm] },
+  Liaison: { female: [localf], male: [localm] },
 };
-const DRIFTERS: Record<Gender, string[]> = { female: [drifterB, drifterD], male: [drifterA, drifterC] };
+const DRIFTERS: Record<Gender, string[]> = { female: [drifterB, drifterD, shopkeeperf, localf], male: [drifterA, drifterC, shopkeeperm, localm] };
 
 /** A small, steady hash, so a person keeps the same face from fight to fight. */
 function hash(s: string): number {
@@ -63,16 +88,17 @@ function rotate<T>(list: T[], key: number): T[] {
  * picked by their name so it doesn't change between fights. Nobody in a squad shares a face while
  * there's a spare one of the right gender; past that, faces repeat rather than cross over.
  */
-export function assignFaces(humans: readonly Pick<Unit, "id" | "name" | "role" | "gender" | "portraitId">[]): Map<number, string> {
+export function assignFaces(humans: readonly Pick<Unit, "id" | "name" | "role" | "gender" | "portraitId">[], retired: ReadonlySet<string> = new Set()): Map<number, string> {
   const out = new Map<number, string>();
-  const used = new Set<string>();
+  const used = new Set(humans.flatMap(u => u.portraitId === undefined ? [] : [FACES[u.portraitId]]));
   for (const u of humans) {
     const h = hash(u.name);
     const g = u.gender ?? genderFor(u.name);
     const job = BY_ROLE[u.role]?.[g] ?? [];
     const preferred = [...rotate(job.length ? job : DRIFTERS[g], h), ...rotate(DRIFTERS[g], h), ...rotate(g === "female" ? WOMEN : MEN, h)];
     const saved = FACES[u.portraitId ?? -1];
-    const face = saved && faceGender(saved) === g ? saved : preferred.find((f) => !used.has(f)) ?? preferred[0];
+    const face = saved && faceGender(saved) === g ? saved :
+      preferred.find(f => !used.has(f) && !retired.has(f)) ?? preferred.find(f => !used.has(f)) ?? preferred[0];
     used.add(face);
     out.set(u.id, face);
   }
@@ -80,8 +106,8 @@ export function assignFaces(humans: readonly Pick<Unit, "id" | "name" | "role" |
 }
 
 /** Save the original choice so a change of squad never changes a survivor's face. */
-export function assignPortraits(people: Parameters<typeof assignFaces>[0]) {
-  const faces = assignFaces(people);
+export function assignPortraits(people: Parameters<typeof assignFaces>[0], gone: readonly { portraitId?: number }[] = []) {
+  const faces = assignFaces(people, new Set(gone.map(p => FACES[p.portraitId ?? -1])));
   for (const p of people) p.portraitId = FACES.indexOf(faces.get(p.id)!);
 }
 

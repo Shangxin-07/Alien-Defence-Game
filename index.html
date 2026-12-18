@@ -17,6 +17,14 @@
         <canvas id="streets" width="1600" height="1100" aria-hidden="true"></canvas>
         <header><small id="phaseLabel">Local resistance &nbsp; / &nbsp; 01</small><h1 id="cityName"></h1></header>
         <div id="cityPins"></div>
+        <section id="shelterGoal" hidden>
+          <small>First objective · Find safety</small>
+          <h2>Establish your first base</h2>
+          <p id="shelterStory"></p>
+          <p>Claim the hidden shelter for free. This is where you’ll regroup, build rooms and plan trips into the city.</p>
+          <button class="go" id="claimShelter">Establish base</button>
+        </section>
+        <div id="mapOrder" hidden><strong id="orderTitle"></strong><span id="orderHelp"></span><button id="cancelOrder">Cancel</button></div>
         <footer><span id="cityStatus"></span><button type="button" class="lockedGeo" aria-disabled="true">Geoscape</button></footer>
       </section>
       <section class="hud tl" aria-label="Command">
@@ -24,9 +32,11 @@
         <h2 id="commandScope">Global defence network</h2>
         <div id="origin" hidden>
           <label>Home city <select id="originCity"><option value="">Select a city</option></select></label>
-          <p>Pick a city on the globe or from the list.</p>
+          <p>Drag to rotate, scroll to zoom or use the city list. Your first fight and shelter will be here. You’ll stay local until you earn 40 trust.</p>
           <label>Survival <select id="survival"></select></label>
           <p id="survivalHint"></p>
+          <p>Survival sets your starting stores and scouting odds. Each person eats one food a day. Choose Supported for more breathing room.</p>
+          <label><input type="checkbox" id="teachOpening" checked> Guide me through the first night</label>
           <p>Start without funding. Rescue civilians to find volunteers and earn local government support.</p>
           <button type="button" class="go" id="beginCity" disabled>Start prologue</button>
         </div>
@@ -277,6 +287,7 @@
             <button id="closeSightings" type="button">Close</button>
           </div>
           <h2>Calls</h2>
+          <button id="waitCall" hidden>Wait up to one day for a call</button>
           <ul id="callList" class="projects"></ul>
           <h2>How to get there</h2>
           <div class="seg" id="callTravel"></div>
@@ -402,6 +413,27 @@
     </div>
 
     <div id="baseScreen" class="base" hidden>
+      <dialog id="operationDesk" aria-labelledby="deskTitle">
+        <small id="deskBase"></small>
+        <h2 id="deskTitle">Shelter operations</h2>
+        <p id="deskBrief"></p>
+        <div class="deskGrid">
+          <button id="deskGuide">First days<small>Follow your survivors’ lessons</small></button>
+          <button id="deskBuild">Inspect &amp; build<small>Plan access, power and rooms</small></button>
+          <button id="deskSupplies">Scavenge<small>Choose a stocked site on the map</small></button>
+          <button id="deskScout">Scout<small>Pick a neighbourhood to investigate</small></button>
+          <button id="deskCalls">Answer a call<small id="deskCallsHint"></small></button>
+          <button id="deskRecovery">City recovery<small>Patrol and restore local services</small></button>
+          <button id="deskArmoury">Armoury<small>Check weapons, clips and medical kits</small></button>
+          <button id="deskStaff">Staff &amp; research<small>Assign work and pick a project</small></button>
+        </div>
+        <details><summary>How the shelter works</summary>
+          <p>Start by converting the front building into an access point. If you can’t afford it, scavenge scrap. Build a shaft and fit stairs to work underground. Rooms connect to tunnels or shafts. The cost in pd is person-days of work.</p>
+          <p>Inspect a room to see its purpose. Choose a room on the left, use Rotate to turn it and click a valid tile to build. Right-click to cancel. Use the level buttons to go underground. Check access, power and remaining cover before building.</p>
+          <p>Scrap pays for construction before cash. Fit builders at home do the work. +1 day advances to the next day. Next done advances toward construction completion. Incoming calls can interrupt both.</p>
+        </details>
+        <button id="closeDesk">Back to base</button>
+      </dialog>
       <canvas id="stage" class="stage" aria-label="Base layout, one level at a time"></canvas>
       <div id="labels" class="labels" aria-hidden="true"></div>
 
@@ -422,6 +454,7 @@
           <div class="row"><span>Funds</span><span id="funds">—</span></div>
           <div class="row"><span>Date</span><span id="day">—</span></div>
           <div class="row"><span>Food in stores</span><span id="baseFood"></span></div>
+          <button type="button" class="go" id="operations">Operations · Plan a mission</button>
           <div class="wait">
             <button id="wait1" type="button">+1 day</button>
             <button id="waitNext" type="button">Next done</button>
@@ -460,6 +493,10 @@
       <section class="hud tl mission" aria-label="Mission">
         <h1 id="missionName">Prologue</h1>
         <h2 id="missionPlace">—</h2>
+        <div id="coach" hidden>
+          <div id="coachTip" aria-live="polite"></div>
+          <div class="coachTools"><button id="coachNext">Next tip</button><button id="coachHelp">Field help</button><button id="coachHide">Hide</button></div>
+        </div>
         <div class="row"><span>Turn</span><span id="turnNo">1</span></div>
         <ul class="objectives">
           <li id="objectiveMain">Kill the alien, or stun it with the baton to take it alive.</li>

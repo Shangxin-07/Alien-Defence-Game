@@ -1,3 +1,4 @@
+import { farewell } from "./bonds";
 import type { Campaign } from "./campaign";
 import { fitToWork, Person } from "./staff";
 import type { ServiceRecord } from "./record";
@@ -150,7 +151,7 @@ export function syncAdvisers(c: Campaign) {
       const lost = c.gone.find(g => g.id === old.lead);
       const previous = c.staff.find(p => p.id === old.lead);
       const name = speaker?.name ?? "Field notes";
-      const message = lost?.died ? (speaker ? name + " · “I found " + lost.name + "’s notes. I’ll take it from here.”" :
+      const message = lost?.died ? (speaker ? name + " · “" + farewell(c,speaker.id,lost) + "”" :
         lost.name + " didn’t come back. Their notes are still here.") :
         lost ? lost.name + " left. " + name + " takes over." :
         !speaker ? "Nobody is available. Field notes are open." :

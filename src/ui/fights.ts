@@ -169,7 +169,7 @@ export function playPrologue(host: FightHost): void {
         aptitude: 1, build: 1,
         deeds: p.deeds,
       })),
-      fallen,
+      fallen.map(p => ({ ...p, portraitId: FACES.indexOf(faces.get(p.id)!) })),
     );
   };
   openCombat({
