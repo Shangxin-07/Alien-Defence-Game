@@ -112,6 +112,8 @@ export function ambushDialog(host: FightHost): { check(): void } {
     openCombat({
       cityMode: !!campaign.homeCity,
       prologue: fight,
+      training: campaign.guide.opening,
+      saveTraining: () => host.persist(),
       trustPreview: r => preview(r, !!run.call, run.call?.regional || run.call?.country ? city.name : "Local"),
       knowledge,
       finish: (r) => {

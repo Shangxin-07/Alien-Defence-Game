@@ -13,8 +13,12 @@ Choose a home city, survival preset and first-night guidance. **Guided** starts 
 eight hands-on prompts from your squad. Select a portrait, move the camera, preview
 and confirm a step, reserve a shot, turn, help a civilian, kneel and end the turn.
 Use **Centre** to recover a marked tile, **Review** for explanations or skip a step.
-After the first turn or on contact, the smaller tips take over. **Advisory** starts
-with those tips. **Independent** leaves help available on demand. Campaign saves
+After the first turn, smaller tips take over. In Guided mode, the squad pauses
+after significant events such as first contact, a bleeding wound or a threatened
+civilian. Each topic pauses play once per campaign, including later manual battles.
+**Continue** returns to the fight. **Tips only** switches to **Advisory**, which
+shows advice without pausing. **Independent** leaves help available on demand.
+**Field help** keeps previous topics at the top with a check mark. Campaign saves
 remember the lessons covered. Reloading still restarts the battle at its checkpoint.
 
 The prologue uses the current squad to explain controls as you play. Use **Next tip** to move on,

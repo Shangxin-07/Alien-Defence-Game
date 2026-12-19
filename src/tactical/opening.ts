@@ -1,3 +1,4 @@
+import { Topic, topics } from "./alerts";
 import { Battle, conscious, Unit } from "./battle";
 import { dist, lvl, Point, samePoint } from "./map";
 import { withinHelp } from "./rescue";
@@ -8,6 +9,7 @@ export type Step = typeof steps[number];
 export type Teaching = "guided" | "advisory" | "independent";
 export interface Opening {
   mode: Teaching;
+  encounters: Topic[];
   learned: Step[];
   skipped: Step[];
   seed?: number;
@@ -17,6 +19,7 @@ export function opening(data?: Partial<Opening>): Opening {
   const valid = (keys?: Step[]) => steps.filter(k => Array.isArray(keys) && keys.includes(k));
   return {
     mode: data?.mode === "advisory" || data?.mode === "independent" ? data.mode : "guided",
+    encounters: Array.isArray(data?.encounters) ? [...new Set(data.encounters.filter(k => topics.includes(k)))] : [],
     learned: valid(data?.learned), skipped: valid(data?.skipped),
     seed: Number.isSafeInteger(data?.seed) ? data?.seed : undefined,
   };

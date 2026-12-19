@@ -1,3 +1,4 @@
+import { Alert, firstAlert, incidents, topics } from "./alerts";
 import { current, facingTarget, firstMove, Opening, pointPerson, record, rescueMove, speaker, Step, steps } from "./opening";
 import { helpOpen, showHelp } from "../ui/help";
 import { tips, Tip, tipOrder, suggest } from "./coach";
@@ -126,6 +127,7 @@ function beginCombat() {
     view.select(selected);
     refreshReach();
     banner("Turn 1");
+    if (battle && host?.training && coaching) presentAdvice(firstAlert(host.training,incidents(battle,[],0)));
   });
 }
 function pan(p: Point, hidden = false) {
@@ -256,8 +258,9 @@ function fieldHelp(p: Prologue, briefing = false) {
   const debug = briefing && !p.mission && host?.changeDistrict;
   const scenarios = debug ? Object.entries(DISTRICTS).map(([id,d]) =>
     `<option value="${id}" ${id === p.battle.map.district ? "selected" : ""}>${d.name}</option>`).join("") : "";
-  const pages = p.mission ? "" : tipOrder.map(k =>
-    `<details ${!briefing && activeTip === k ? "open" : ""}><summary>${tips[k][0]}</summary><p>${tips[k][3]}</p></details>`
+  const history = host?.training?.encounters ?? [];
+  const pages = [...history, ...(p.mission ? topics : tipOrder).filter(k => !history.some(h => h === k))].map(k =>
+    `<details ${!briefing && activeTip === k ? "open" : ""}><summary>${history.some(h => h === k) ? "✓ " : ""}${tips[k][0]}</summary><p>${tips[k][3]}</p></details>`
   ).join("");
   showHelp("Field help", `
     <p><b>${district.name}</b> · ${district.brief}</p>
@@ -279,7 +282,8 @@ function fieldHelp(p: Prologue, briefing = false) {
     </details>
     ${sceneOptions()}
     ${debug ? '<details><summary>Debug · Scenario testing</summary><label>District <select id="districtChoice">' + scenarios + '</select></label><p>Changing district rebuilds the streets and cover before the fight.</p></details>' : ""}
-    ${pages}`);
+    <h3>Combat advice</h3>${pages}`);
+  $("helpContent").querySelector("details[open]")?.scrollIntoView({block:"nearest"});
   bindSceneOptions();
   const choice = document.getElementById("districtChoice") as HTMLSelectElement | null;
   choice?.addEventListener("change", () => {
@@ -650,6 +654,12 @@ function act(events: BattleEvent[]) {
     camTouch = cam.touched;
     skipped = false;
     tracking = null;
+  }
+  if (battle) {
+    pendingAdvice = auto || !coaching || !host?.training ? undefined :
+      firstAlert(host.training, incidents(battle,events,previousPanics));
+    previousPanics = battle.tally.panics;
+    advice = undefined;
   }
   queue.push(...events);
   playing = true;
@@ -1035,6 +1045,8 @@ function settle() {
   }
   refreshHud();
   preview();
+  presentAdvice(pendingAdvice);
+  pendingAdvice = undefined;
 }
 
 // ---------- HUD ----------
@@ -1049,7 +1061,7 @@ let lastStep: Step | undefined;
 
 function stepNow() {
   const b = battle, o = host?.training;
-  if (!o || !begun || !b || b.turn !== 1 || b.outcome || b.alienSeen ||
+  if (!o || advice || host?.prologue.mission || !begun || !b || b.turn !== 1 || b.outcome || b.alienSeen ||
       b.humans.some(u => !conscious(u) || u.wounds)) return;
   return current(o);
 }
@@ -1211,6 +1223,34 @@ function updateLesson() {
   }
 }
 
+let previousPanics = 0;
+let pendingAdvice: Alert | undefined, advice: Alert | undefined;
+
+function presentAdvice(a?: Alert) {
+  const o = host?.training;
+  if (!a || !o || !battle || busy() || !begun || !coaching || helpOpen()) return;
+  advice = a;
+  seenTips.add(a.key);
+  o.encounters.push(a.key);
+  host?.saveTraining?.();
+  coach();
+  if (o.mode !== "guided") return;
+  const [title,role] = tips[a.key];
+  const source = speaker(battle,role);
+  const byline = source ? faceImg(source) + escape(source.name) + " · " + escape(source.role) : "Field notes";
+  const target = a.select;
+  modal(title, `<div class="squadlist">${byline}</div><p>“${escape(a.line)}”</p><p>${escape(a.action)}</p>`, [
+    {label:"Tips only", run:() => {
+      o.mode = "advisory";
+      host?.saveTraining?.();
+      refreshHud();
+    }},
+    {label:"Field help", keepOpen:true, run:() => fieldHelp(host!.prologue)},
+    ...(target && target !== selected ? [{label:"Select " + target.name, run:() => select(target)}] : []),
+    {label:"Continue", go:true, run:refreshHud},
+  ]);
+}
+
 function coach() {
   root.querySelectorAll(".teachFocus").forEach(el => el.classList.remove("teachFocus"));
   const guided = stepNow();
@@ -1219,10 +1259,22 @@ function coach() {
   $("coach").hidden = !b || !!b.outcome || !!guided;
   if (!b || $("coach").hidden) return;
   const mission = !!host?.prologue.mission;
-  $("coachHide").hidden = mission;
-  $("coachTip").hidden = $("coachNext").hidden = mission || !coaching;
+  const quiet = mission && !advice && (coaching || host?.training?.mode === "independent");
+  $("coachHide").hidden = quiet;
+  $("coachTip").hidden = $("coachNext").hidden = quiet || !coaching;
   $("coachHide").textContent = coaching ? "Hide" : "Show tips";
-  if (mission || !coaching || playing) return;
+  if (quiet || !coaching || playing) return;
+  if (advice) {
+    activeTip = advice.key;
+    const [title,role,control] = tips[activeTip];
+    const author = speaker(b,role);
+    $("coachTip").innerHTML = `<strong>${title}</strong><small>${author ? escape(author.name) : "Field notes"}</small>${escape(advice.line)} ${escape(advice.action)}`;
+    $("coachNext").textContent = "Dismiss";
+    const target = advice.select;
+    const focus = target && selected !== target ? "#roster [data-person='" + target.id + "']" : control;
+    if (focus) root.querySelector(focus)?.classList.add("teachFocus");
+    return;
+  }
   const people = b.rescue?.people ?? [];
   if (people.some(p => p.status === "guided" || p.status === "safe")) {
     seenTips.add("rescue");
@@ -1234,15 +1286,16 @@ function coach() {
     bleeding: b.humans.some(p => alive(p) && !!p.wounds),
     fallen: b.humans.some(p => !alive(p)),
     contact: b.aliens.some(a => conscious(a) && b.isSeen(a)),
-    empty: !!selected?.weapon && !selected.ammo,
+    empty: !!selected?.weapon && !usesHeat(selected) && !selected.ammo,
   }, seenTips);
   const [title,role,control,body] = tips[activeTip];
-  const speaker = b.humans.find(u => u.role === role && conscious(u)) ?? b.humans.find(conscious);
-  $("coachTip").innerHTML = `<strong>${title}</strong><small>${speaker ? escape(speaker.name) : "Field notes"}</small>${body}`;
+  const author = speaker(b,role);
+  $("coachTip").innerHTML = `<strong>${title}</strong><small>${author ? escape(author.name) : "Field notes"}</small>${body}`;
   if (control) root.querySelector(control)?.classList.add("teachFocus");
   $("coachNext").textContent = activeTip === "hunt" ? "Review" : "Next tip";
 }
 $("coachNext").onclick = () => {
+  advice = undefined;
   if (activeTip === "hunt") seenTips.clear();
   else seenTips.add(activeTip);
   coach();
@@ -1744,6 +1797,8 @@ function rewindTo(round: number) {
   $("combatModal").hidden = true;
   startSound();
   timeline.rewind(b, round, Math.floor(Math.random() * 2 ** 31));
+  previousPanics = b.tally.panics;
+  advice = pendingAdvice = undefined;
   view.aftermath.rewind(round);
   $("timelinePanel").hidden = true;
   rebuildView();
@@ -2014,6 +2069,9 @@ export function openCombat(h: CombatHost): void {
   stopSound();
   savedActions.clear();
   seenTips.clear();
+  activeTip = "reports";
+  previousPanics = 0;
+  advice = pendingAdvice = undefined;
   begun = false;
   lastMove = 0;
   lastStep = undefined;

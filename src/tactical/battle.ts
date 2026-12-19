@@ -92,7 +92,7 @@ export type BattleEvent =
    * broke, the tile is now `thing`/`look` on `ground`. `seen` if your people saw it happen.
    */
   | { kind: "wreck"; at: Point; amount: number; broke: boolean; thing: Thing; look: CoverLook | null; ground: Ground; seen: boolean; was: string; tough: number }
-  | { kind: "shot"; unit: number; from: Point; to: Point; hit: number | null; plasma: boolean; seen: boolean }
+  | { kind: "shot"; reflex?: boolean; unit: number; from: Point; to: Point; hit: number | null; plasma: boolean; seen: boolean }
   | { kind: "damage"; unit: number; amount: number; stun: boolean; dead: boolean; out: boolean }
   | { kind: "say"; text: string; tone?: "bad" | "good" }
   | { kind: "spot"; unit: number }
@@ -937,7 +937,7 @@ export class Battle {
       if (e.side === "human") this.tally.reflexShots++;
       const hitsBefore = e.deeds?.hits ?? 0;
       if (e.deeds) e.deeds.reflexShots++;
-      this.fire(e, pt(mover), "snap");
+      this.fire(e, pt(mover), "snap", true);
       if (e.deeds) e.deeds.reflexHits += e.deeds.hits - hitsBefore;
       if (e.side === "human") this.smell(mover, e);
       this.check();
@@ -991,7 +991,7 @@ export class Battle {
     h.morale = Math.max(0, h.morale - (hasPerk(h.profile, "ironNerve") ? Math.round(by / 2) : by));
   }
 
-  private fire(u: Unit, target: Point, mode: FireMode) {
+  private fire(u: Unit, target: Point, mode: FireMode, reflex = false) {
     const w = u.weapon!;
     const m = w.modes[mode]!;
     this.turnToward(u, target);
@@ -1058,7 +1058,7 @@ export class Battle {
         }
       }
       const seen = u.side === "human" || this.spotted(u);
-      this.events.push({ kind: "shot", unit: u.id, from: pt(u), to: { x: impact.x, y: impact.y, z: impact.z }, hit: hit?.id ?? null, plasma: !!w.alien, seen });
+      this.events.push({ kind: "shot", reflex, unit: u.id, from: pt(u), to: { x: impact.x, y: impact.y, z: impact.z }, hit: hit?.id ?? null, plasma: !!w.alien, seen });
       if (hit && u.deeds) {
         if (hit.side === u.side) u.deeds.friendlyHits++;
         else {
