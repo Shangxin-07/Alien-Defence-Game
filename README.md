@@ -9,8 +9,15 @@ planned expansion from one city to a global resistance network.
 
 ## From the first night to the shelter
 
-Choose a home city, survival preset and whether to show first-night tips. The prologue
-uses the current squad to explain controls as you play. Use **Next tip** to move on,
+Choose a home city, survival preset and first-night guidance. **Guided** starts with
+eight hands-on prompts from your squad. Select a portrait, move the camera, preview
+and confirm a step, reserve a shot, turn, help a civilian, kneel and end the turn.
+Use **Centre** to recover a marked tile, **Review** for explanations or skip a step.
+After the first turn or on contact, the smaller tips take over. **Advisory** starts
+with those tips. **Independent** leaves help available on demand. Campaign saves
+remember the lessons covered. Reloading still restarts the battle at its checkpoint.
+
+The prologue uses the current squad to explain controls as you play. Use **Next tip** to move on,
 **Hide** to fold tips away and **Field help** to look things up. A report, movement,
 turning and reserving a shot can advance the tips in any order. You can still withdraw,
 retry or skip the prologue.

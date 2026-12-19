@@ -1,5 +1,6 @@
 import { MISSIONS, MissionKind } from "../missions";
 import { Gender, genderFor } from "./gender";
+import { suitableOpening } from "./opening";
 import { BiomeId, biomeAt } from "../geoscape/biomes";
 import { CITIES, City } from "../geoscape/cities";
 import { Habits, adaptReads, adaptSquad } from "./adapt";
@@ -237,6 +238,15 @@ function vary(s: Stats, rand: () => number): Stats {
 export function prologueCity(seed: number): City {
   const big = CITIES.filter((c) => c.tier === 1);
   return big[seed % big.length];
+}
+
+/** Try nearby deterministic layouts only for guided play. Keep normal battles unchanged. */
+export function guidedPrologue(city: City, seed: number, district: District = "crash") {
+  let p = startPrologue(city, seed, district);
+  for (let i = 1; i <= 12 && !suitableOpening(p.battle); i++) {
+    p = startPrologue(city, seed + i, district);
+  }
+  return p;
 }
 
 export function startPrologue(city: City, seed: number, district: District = "crash"): Prologue {

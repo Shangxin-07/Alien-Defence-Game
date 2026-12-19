@@ -12,7 +12,8 @@ import { daylightAt, solarTime } from "../geoscape/geo";
 import { adaptReads, adaptSquad } from "../tactical/adapt";
 import { readSquad } from "../tactical/aliens";
 import { assignFaces, FACES } from "../tactical/portraits";
-import { roleArmour, rollForce, startAmbush, startPrologue } from "../tactical/prologue";
+import { opening } from "../tactical/opening";
+import { guidedPrologue, roleArmour, rollForce, startAmbush, startPrologue } from "../tactical/prologue";
 import type { Profile } from "../tactical/attributes";
 import type { Stats } from "../tactical/rules";
 import { $, escape } from "./dom";
@@ -146,7 +147,11 @@ function preview(result: CombatResult, call: boolean, place = "Local") {
 /** The opening battle: one night in a city, hunted by a single alien. Whoever gets out becomes your first staff. */
 export function playPrologue(host: FightHost): void {
   const { campaign } = host;
-  const seed = Math.floor(campaign.rand() * 2 ** 31);
+  // Replaying the prologue should not overwrite the campaign’s tutorial history.
+  const training = campaign.prologue ? opening({mode: campaign.guide.opening.mode}) : campaign.guide.opening;
+  const seed = training.seed ??= Math.floor(campaign.rand() * 2 ** 31);
+  const generate = training.mode === "guided" ? guidedPrologue : startPrologue;
+  if (!campaign.prologue) host.persist();
   const city = campaign.homeCity;
   if (!city) throw new Error("Choose a city before the prologue");
   host.leaveGlobe();
@@ -157,7 +162,7 @@ export function playPrologue(host: FightHost): void {
     host.news();
     host.refresh();
   };
-  let prologue = startPrologue(city, seed);
+  let prologue = generate(city, seed);
   // They keep what they walked out with: whatever is left in their guns, their medikit, and what they were wearing.
   // Research and building come from their attributes; the campaign works those out when they join.
   const enlist = (people: { id: number; name: string; role: string; gender?: Gender; profile?: Profile; stats: Stats; health: number; gear: Gear; deeds?: Deeds }[], fallen: CombatResult["fallen"] = []) => {
@@ -174,10 +179,12 @@ export function playPrologue(host: FightHost): void {
   };
   openCombat({
     prologue,
+    training,
+    saveTraining: () => { if (!campaign.prologue) host.persist(); },
     cityMode: !!campaign.homeCity,
     trustPreview: r => campaign.prologue ? "Replay · Trust unchanged" : preview(r, false),
     changeDistrict(district) {
-      prologue = startPrologue(city, seed, district);
+      prologue = generate(city, seed, district);
       openCombat({ ...this, prologue });
     },
     finish: (r) => {
@@ -188,6 +195,7 @@ export function playPrologue(host: FightHost): void {
     },
     retry: () => {
       closeCombat();
+      delete training.seed;
       playPrologue(host);
     },
     skip: () => {

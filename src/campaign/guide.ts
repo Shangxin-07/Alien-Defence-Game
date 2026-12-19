@@ -1,3 +1,4 @@
+import { opening, Opening } from "../tactical/opening";
 import type { Campaign } from "./campaign";
 import type { Topic } from "./advisers";
 import { fitToWork } from "./staff";
@@ -72,6 +73,7 @@ export const lessons = {
 export type Lesson = keyof typeof lessons;
 export const order = Object.keys(lessons) as Lesson[];
 export interface Guide {
+  opening: Opening;
   completed: Lesson[];
   paused: boolean;
   muted: boolean;
@@ -80,6 +82,7 @@ export interface Guide {
 }
 export function loadGuide(data?: Guide): Guide {
   return {
+    opening: opening(data?.opening),
     completed: order.filter(k => Array.isArray(data?.completed) && data.completed.includes(k)),
     paused: data?.paused === true, muted: data?.muted === true,
     dismissed: Array.isArray(data?.dismissed) ? data.dismissed.filter(k => typeof k === "string").slice(-50) : [],

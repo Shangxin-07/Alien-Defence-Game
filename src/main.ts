@@ -256,6 +256,8 @@ $("beginCity").onclick = () => {
   const city = CITIES.find(c => c.name === origin.value);
   if (!choosingCity() || !city) return;
   campaign.startCity(city, survival.value as Survival);
+  const teaching = ($("teachOpening") as HTMLSelectElement).value;
+  campaign.guide.opening.mode = teaching === "independent" || teaching === "advisory" ? teaching : "guided";
   picked = null;
   globe.hideMarker();
   persist();

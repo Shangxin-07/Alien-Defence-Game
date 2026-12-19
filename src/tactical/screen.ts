@@ -1,3 +1,4 @@
+import { current, facingTarget, firstMove, Opening, pointPerson, record, rescueMove, speaker, Step, steps } from "./opening";
 import { helpOpen, showHelp } from "../ui/help";
 import { tips, Tip, tipOrder, suggest } from "./coach";
 import { District, DISTRICTS } from "./district";
@@ -48,6 +49,8 @@ export interface CombatResult {
 export interface CombatHost {
   prologue: Prologue;
   cityMode?: boolean;
+  training?: Opening;
+  saveTraining?(): void;
   trustPreview?(result: CombatResult): string;
   changeDistrict?(district: District): void;
   /** The player read the results and wants to carry on. */
@@ -117,6 +120,8 @@ function beginCombat() {
   startSound();
   view.aftermath.blood = options.blood;
   startSweep(true, () => {
+    begun = true;
+    cameraStart = cam.touched;
     refreshHud();
     view.select(selected);
     refreshReach();
@@ -301,6 +306,8 @@ function refreshLevels() {
 function select(u: Unit | null) {
   view.showPath([], true);
   selected = u && conscious(u) ? u : null;
+  planned = null;
+  if (selected && stepNow()) learn("select");
   mode = "move";
   refreshReach();
   if (selected && lvl(selected) !== view.level) showLevel(lvl(selected));
@@ -340,7 +347,7 @@ function updateReserve(u: Unit | null, b: Battle) {
 function changeReserve() {
   if (!selected || busy()) return;
   const choice = reserveMode.value as FireMode | "";
-  if (choice) seenTips.add("reserve");
+  if (choice) { seenTips.add("reserve"); if (stepNow()) learn("reserve"); }
   if (choice) savedActions.set(selected.id, { mode: choice, turn: reserveTurn.checked });
   else savedActions.delete(selected.id);
   refreshReach();
@@ -414,7 +421,7 @@ function preview() {
     }
     if (!Number.isFinite(c)) return hint(last + (solid ? `${solid} <span class="dim">· pick a fire mode to shoot at it.</span>` : `<span class="bad">Can't get there this turn.</span>`));
     // With a mouse the route waits until the pointer has rested on a tile a while; a tap shows it at once.
-    if (lastPointer === "mouse" && !routeReady) return hint(`${last}<b>Move</b> <span class="dim">${routeDelay ? "Hold still to plot the route." : ""} Click to go.</span>`);
+    if (lastPointer === "mouse" && !routeReady && stepNow() !== "move") return hint(`${last}<b>Move</b> <span class="dim">${routeDelay ? "Hold still to plot the route." : ""} Click to go.</span>`);
     const path = battle.map.route(reach.prev, hover);
     view.showPath(path, true);
     const stand = selected.kneeling ? STAND_TU : 0;
@@ -430,7 +437,8 @@ function preview() {
       if (cover.length) detail += " Cover on " + cover.length + (cover.length === 1 ? " side." : " sides.");
       if (battle.alienSeen) detail += " Contacts in sight from here: " + contacts.length + ".";
     }
-    return hint(`${last}<b>Move</b> ${c + stand} TU <span class="dim">(${left} left)${stand ? ", stands up first" : ""}.${climb}${detail} ${tap} to go.</span>`);
+    const confirm = stepNow() === "move" ? (same(planned,hover) ? "Select again" : "Select to preview, then again") : tap;
+    return hint(`${last}<b>Move</b> ${c + stand} TU <span class="dim">(${left} left)${stand ? ", stands up first" : ""}.${climb}${detail} ${confirm} to go.</span>`);
   }
   if (mode === "face") {
     const { facing, reason, cost } = battle.previewTurn(selected, hover, savedTU(selected, false));
@@ -550,6 +558,7 @@ function turnTo(t: Point) {
   if (reason) return toast(reason, true);
   mode = "move";
   seenTips.add("facing");
+  if (stepNow()) learn("facing");
   act(battle.face(selected.id, t, held));
 }
 
@@ -580,6 +589,10 @@ cam.onClick = (e) => {
     setMode(aimed.reason ? "snap" : "aimed");
     return;
   }
+  if (mode === "move" && stepNow() === "move" && !same(t,planned)) {
+    planned = t;
+    return preview();
+  }
   if (!confirmed) return preview();
   const id = selected.id;
   if (mode === "move") {
@@ -597,8 +610,18 @@ cam.onClick = (e) => {
       return toast(ally ? ally.name + " is on the route. Move them first." : "No clear route. Check doors, floors and obstacles.", true);
     }
     if (samePoint(selected, t)) return;
-    seenTips.add("move");
-    act(battle.move(id, t, savedTU(selected)));
+    const before = selected.tu;
+    const guided = stepNow();
+    const events = battle.move(id, t, savedTU(selected));
+    if (events.some(e => e.kind === "move" && e.unit === id)) {
+      seenTips.add("move");
+      lastMove = before - selected.tu;
+      if (guided) {
+        learn("move");
+        if (battle.rescue?.people.some(c => c.status === "guided" || c.status === "safe")) learn("rescue");
+      }
+    }
+    act(events);
   } else if (mode === "stun") {
     const a = visibleAlienAt(t);
     const p = a && battle.previewStun(id, a);
@@ -1018,10 +1041,182 @@ function settle() {
 const seenTips = new Set<Tip>();
 let coaching = true;
 let activeTip: Tip = "reports";
+// The guided turn teaches actions. After it, the smaller reactive coach takes over.
+let begun = false, cameraStart = 0, lastMove = 0;
+let marker: Point | undefined;
+let planned: Point | null = null;
+let lastStep: Step | undefined;
+
+function stepNow() {
+  const b = battle, o = host?.training;
+  if (!o || !begun || !b || b.turn !== 1 || b.outcome || b.alienSeen ||
+      b.humans.some(u => !conscious(u) || u.wounds)) return;
+  return current(o);
+}
+
+function learn(step: Step, skip = false) {
+  const o = host?.training;
+  if (!o || !begun || !record(o,step,skip)) return;
+  host?.saveTraining?.();
+}
+
+function centreLesson() {
+  const p = marker ?? selected;
+  if (!p) return;
+  if (lvl(p) !== view.level) showLevel(lvl(p));
+  const v = view.world(p);
+  cam.lookAt(v.x,v.z);
+}
+
+function drawLesson(step?: Step) {
+  const card = $("firstNight");
+  card.hidden = !step;
+  root.classList.toggle("guided", !!step);
+  $("lessonMark").hidden = true;
+  marker = undefined;
+  if (lastStep !== step) planned = null;
+  const changed = lastStep !== step;
+  lastStep = step;
+  const b = battle, u = selected;
+  if (!step || !b || !u) return;
+  const portrait = (person: Unit) => "#roster [data-person='" + person.id + "']";
+  const lead = speaker(b,"Police officer")!;
+  const medic = speaker(b,"Paramedic")!;
+  const guard = speaker(b,"Security guard")!;
+  const soldier = speaker(b,"Army reservist")!;
+  let source = lead, title = "", line = "", action = "", focus = "";
+  const target = (p?: Point) => { marker = p; };
+  switch (step) {
+    case "select": {
+      const first = pointPerson(b) ?? lead;
+      title = "Meet the team";
+      line = "Four of us left. Let’s stay together.";
+      action = "Select " + first.name + " using the highlighted portrait.";
+      focus = portrait(first);
+      break;
+    }
+    case "camera":
+      source = guard;
+      title = "Look around";
+      line = "Anyone see a way out?";
+      action = "Drag to pan, rotate with Q or E, or zoom with the wheel or a pinch. Try one.";
+      focus = "#camRight";
+      break;
+    case "move": {
+      source = u;
+      title = "Take a step";
+      line = "Let’s keep the doorway clear.";
+      const first = firstMove(b,u,savedTU(u));
+      const alternate = !first && pointPerson(b);
+      if (alternate && alternate !== u) {
+        action = "Select " + alternate.name + " for a clear route.";
+        focus = portrait(alternate);
+      } else {
+        target(first);
+        action = first ? "Select the gold ring to preview the route and its time cost. Select it again to walk." :
+          "Choose a reachable tile. Select it twice to walk, or switch portraits.";
+      }
+      break;
+    }
+    case "reserve":
+      source = soldier;
+      title = "Keep a shot ready";
+      line = lastMove ? "That move cost " + lastMove + " time units (TU). Save enough to fire." : "Each of us has our own time units (TU).";
+      action = "Choose Snap under Save TU for. Walking and turning will protect that shot.";
+      focus = "#reserveMode";
+      break;
+    case "facing": {
+      title = "Watch the approach";
+      line = "We can only see what’s in front of us.";
+      const p = facingTarget(b,u,savedTU(u,false));
+      target(p);
+      action = p ? "Right-click the ring, or use Turn and select it. Watch the gold arc and the ground that lights up." :
+        "Select a teammate with time left, then turn them towards a doorway.";
+      focus = "[data-mode=face]";
+      break;
+    }
+    case "rescue": {
+      source = medic;
+      title = "Help a neighbour";
+      line = "Someone’s hurt. Get alongside them and they’ll head for pickup.";
+      const helper = [medic,u,...b.humans].find(v => rescueMove(b,v,savedTU(v)));
+      if (helper && u !== helper) {
+        focus = portrait(helper);
+        action = "Select " + helper.name + " to reach the injured civilian.";
+      } else if (helper) {
+        target(rescueMove(b,u,savedTU(u)));
+        action = "Move onto the ring beside the civilian. Turquoise means they’re on their way.";
+      } else {
+        focus = "#evacSite";
+        action = "Use Evacuated to locate civilians. Clear a path or skip this step if no one can reach them.";
+      }
+      break;
+    }
+    case "cover":
+      source = guard;
+      title = "Take cover";
+      line = "Keep something solid between us and the street.";
+      action = "Position a survivor by cover and choose Kneel for steadier aim. It costs 4 TU.";
+      focus = "#kneel";
+      break;
+    case "end":
+      source = soldier;
+      title = "Hand over the turn";
+      line = "We can fire on reflex if we see it and have enough time left.";
+      action = "Position the rest of the team, then End turn. You’ll have full control next round.";
+      focus = "#endTurn";
+      break;
+  }
+  if (focus) root.querySelector(focus)?.classList.add("teachFocus");
+  if (step === "reserve") root.querySelector("#barTu")?.parentElement?.classList.add("teachFocus");
+  $("nightFocus").hidden = !marker;
+  if (changed && step === "camera") cameraStart = cam.touched;
+  if ((changed && (marker || step === "move")) || (step === "rescue" && marker)) centreLesson();
+  $("nightPrompt").innerHTML = `<div class="nightAuthor"><img src="${faces.get(source.id) ?? ""}" alt=""><span>${escape(source.name)} · ${escape(source.role)}<strong>${steps.indexOf(step)+1}/${steps.length} &nbsp; ${title}</strong></span></div><p>“${escape(line)}”</p><b>${escape(action)}</b>`;
+}
+
+$("nightFocus").onclick = centreLesson;
+$("nightReview").onclick = () => {
+  if (!host || busy()) return;
+  const step = stepNow();
+  if (step) activeTip = step === "select" ? "controls" : step;
+  fieldHelp(host.prologue);
+};
+$("nightSkip").onclick = () => {
+  const step = stepNow();
+  if (!step || busy()) return;
+  learn(step,true);
+  coach();
+};
+$("nightStop").onclick = () => {
+  if (!host?.training || busy()) return;
+  host.training.mode = "independent";
+  host.saveTraining?.();
+  coaching = false;
+  coach();
+};
+
+function updateLesson() {
+  if ($("firstNight").hidden || busy()) return;
+  if (stepNow() === "camera" && !cam.isDragging && cam.touched !== cameraStart) {
+    learn("camera");
+    coach();
+  }
+  const mark = $("lessonMark");
+  mark.hidden = !marker || lvl(marker) !== view.level;
+  if (marker && !mark.hidden) {
+    const p = view.world(marker,.05).project(camera);
+    mark.style.left = (p.x + 1) * 50 + "%";
+    mark.style.top = (1 - p.y) * 50 + "%";
+  }
+}
+
 function coach() {
-  root.querySelector(".teachFocus")?.classList.remove("teachFocus");
+  root.querySelectorAll(".teachFocus").forEach(el => el.classList.remove("teachFocus"));
+  const guided = stepNow();
+  drawLesson(busy() ? undefined : guided);
   const b = battle;
-  $("coach").hidden = !b || !!b.outcome;
+  $("coach").hidden = !b || !!b.outcome || !!guided;
   if (!b || $("coach").hidden) return;
   const mission = !!host?.prologue.mission;
   $("coachHide").hidden = mission;
@@ -1058,7 +1253,6 @@ $("coachHelp").onclick = () => {
   if (host) fieldHelp(host.prologue);
 };
 function refreshHud() {
-  coach();
   const b = battle;
   if (!b) return;
   const roster = $("roster");
@@ -1066,6 +1260,7 @@ function refreshHud() {
   for (const u of b.humans) {
     const btn = document.createElement("button");
     btn.type = "button";
+    btn.dataset.person = String(u.id);
     btn.className = `member${u === selected ? " on" : ""}${alive(u) ? "" : " dead"}`;
     btn.disabled = !conscious(u);
     btn.innerHTML = `<img class="swatch" alt=""><span class="nm"></span><span class="meta"></span>`;
@@ -1127,6 +1322,7 @@ function refreshHud() {
   // The hint floats just above the unit panel, whatever its height.
   document.documentElement.style.setProperty("--panel-h", `${$("combatScreen").querySelector<HTMLElement>(".unitpanel")!.offsetHeight}px`);
   ($("nextUnit") as HTMLButtonElement).disabled = busy();
+  coach();
 }
 
 /** Aliens seen for the first time and waiting for their card, oldest first. */
@@ -1677,8 +1873,12 @@ for (const btn of $("actions").querySelectorAll<HTMLButtonElement>("button[data-
 }
 $("kneel").addEventListener("click", () => {
   if (busy() || !selected) return;
-  seenTips.add("cover");
-  act(battle!.kneel(selected.id));
+  const events = battle!.kneel(selected.id);
+  if (events.some(e => e.kind === "kneel" && e.kneeling)) {
+    seenTips.add("cover");
+    if (stepNow()) learn("cover");
+  }
+  act(events);
 });
 $("reload").addEventListener("click", () => !busy() && selected && act(battle!.reload(selected.id)));
 $("nextUnit").addEventListener("click", () => !busy() && nextUnit());
@@ -1693,10 +1893,22 @@ function confirmDeparture(finalTurn: boolean, leave: () => void) {
 
 $("endTurn").addEventListener("click", () => {
   if (busy()) return;
+  const step = stepNow();
+  if (step && step !== "end") {
+    modal("End the guided turn?", "<p>The hunter will move. You can still use Field help next turn.</p>", [
+      { label: "End turn", run: finishRound },
+      { label: "Keep learning", go: true, run: refreshHud },
+    ]);
+    return;
+  }
   if (battle!.turn === battle!.rescue?.departure) return confirmDeparture(true, finishRound);
   finishRound();
 });
 function finishRound() {
+  if (stepNow()) {
+    learn("end");
+    toast("Your team is in your hands now. Field help stays available.");
+  }
   mode = "move";
   const round = battle!.turn;
   act(battle!.endTurn());
@@ -1802,7 +2014,12 @@ export function openCombat(h: CombatHost): void {
   stopSound();
   savedActions.clear();
   seenTips.clear();
-  coaching = ($("teachOpening") as HTMLInputElement).checked;
+  begun = false;
+  lastMove = 0;
+  lastStep = undefined;
+  planned = null;
+  coaching = h.training?.mode !== "independent";
+  drawLesson();
   host = h;
   battle = h.prologue.battle;
   reportIndex = 0;
@@ -1905,5 +2122,6 @@ function frame(now: number) {
   view.update(dt, camera.position, rate, cam.focus);
   placeFloaters(dt*rate);
   renderer.render(scene, camera);
+  updateLesson();
 }
 requestAnimationFrame(frame);

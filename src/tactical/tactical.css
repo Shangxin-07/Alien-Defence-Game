@@ -473,3 +473,61 @@
 @media (max-width: 720px), (max-height: 500px) {
   .combat .mission:has(#coach:not([hidden])) { width: min(42vw,210px); max-height: 44vh; overflow: auto; touch-action: pan-y; }
 }
+
+/* A single live instruction. The ring follows the actual tile through pan and rotation. */
+#firstNight {
+  position: fixed;
+  top: max(12px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(378px, calc(100vw - 570px));
+  padding: 12px 14px;
+  z-index: 3;
+  background: linear-gradient(110deg, #102537fa, #081622f7);
+  border: 1px solid #46625f;
+  border-top: 2px solid var(--amber);
+  box-shadow: 0 8px 28px #0007;
+  font: 13px/1.42 var(--mono);
+  color: var(--ink);
+  touch-action: pan-y;
+}
+.nightAuthor { display: flex; gap: 10px; align-items: center; font-size: 12px; color: var(--coast); }
+.nightAuthor img { width: 39px; height: 39px; border: 1px solid var(--line); }
+.nightAuthor strong { display: block; font: bold 16px var(--display); color: var(--amber); }
+#nightPrompt p { margin: 7px 0 3px; color: var(--border); }
+#nightPrompt b { font-weight: 500; }
+.nightTools { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 10px; }
+#firstNight button { font-size: 11px; padding: 5px 7px; letter-spacing: normal; }
+#nightFocus, #nightReview { color: var(--coast); }
+#nightStop { margin-left: auto; }
+#lessonMark {
+  position: fixed;
+  z-index: 1;
+  width: 24px;
+  height: 20px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  border: 3px solid #ffcc62;
+  border-radius: 50%;
+  background: #ffbd4138;
+  box-shadow: 0 0 0 2px #071422, 0 0 16px #ffc24e;
+}
+#lessonMark::before {
+  content: "▼"; color: #ffcc62; text-shadow: 0 2px 4px #000;
+  position: absolute; left: 50%; bottom: 110%; transform: translateX(-50%); font-size: 18px;
+}
+.guided .hud:not(:has(.teachFocus)) { opacity: .65; }
+.guided .hud:hover, .guided .hud:focus-within { opacity: 1; }
+.guided .hud { z-index: 2; }
+@media (prefers-reduced-motion: no-preference) {
+  .guided .teachFocus, #lessonMark { animation: nightPulse 1.5s ease-in-out infinite alternate; }
+  @keyframes nightPulse { to { box-shadow: 0 0 0 4px #ffc04a55, 0 0 18px #ffbd4190; } }
+}
+@media (max-width: 900px), (max-height: 560px) {
+  #firstNight { left: 8px; transform: none; width: min(46vw,310px); padding: 8px; font-size: 12px;
+    max-height: 41vh; overflow: auto; }
+  .guided .mission { visibility: hidden; }
+  .nightAuthor img { width: 28px; height: 28px; }
+  .nightAuthor strong { font-size: 13px; }
+  #firstNight button { font-size: 10px; padding: 4px; }
+}

@@ -36,7 +36,13 @@
           <label>Survival <select id="survival"></select></label>
           <p id="survivalHint"></p>
 
-          <label><input type="checkbox" id="teachOpening" checked> Guide me through the first night</label>
+          <label>First night
+            <select id="teachOpening">
+              <option value="guided">Guided · Step by step</option>
+              <option value="advisory">Advisory · Occasional tips</option>
+              <option value="independent">Independent · Help on demand</option>
+            </select>
+          </label>
           <button type="button" data-help="originHelp">Help</button><div hidden id="originHelp" data-title="Choosing a home city"><p>Drag to rotate, scroll to zoom or use the city list. Your first fight and shelter will be here. You’ll stay local until you earn 40 trust.</p><p>Survival sets your starting stores and scouting odds. Each person eats one food a day. Choose Supported for more breathing room.</p><p>Start without funding. Rescue civilians to find volunteers and earn local government support.</p></div>
           <button type="button" class="go" id="beginCity" disabled>Start prologue</button>
         </div>
@@ -490,6 +496,16 @@
 
     <div id="combatScreen" class="combat" hidden>
       <canvas id="battlefield" class="stage" aria-label="Tactical battlefield"></canvas>
+      <div id="lessonMark" hidden aria-hidden="true"></div>
+      <section id="firstNight" hidden aria-label="First night tutorial">
+        <div id="nightPrompt" aria-live="polite"></div>
+        <div class="nightTools">
+          <button id="nightFocus" hidden>Centre</button>
+          <button id="nightReview">Review</button>
+          <button id="nightSkip">Skip step</button>
+          <button id="nightStop">Skip tutorial</button>
+        </div>
+      </section>
       <div id="combatLabels" class="labels" aria-hidden="true"></div>
       <div class="cinema" id="cinema" aria-hidden="true"></div>
 
