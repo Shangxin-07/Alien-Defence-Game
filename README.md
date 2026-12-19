@@ -21,6 +21,13 @@ shows advice without pausing. **Independent** leaves help available on demand.
 **Field help** keeps previous topics at the top with a check mark. Campaign saves
 remember the lessons covered. Reloading still restarts the battle at its checkpoint.
 
+When you establish your first shelter in Guided mode, a survivor walks you through
+the Armoury, converting the front building, planning a supply trip and waiting
+for the team. The report shows what came back and what’s left in stores.
+The guide follows your actual orders. Skipping a step leaves its First Week
+task open. Calls and ambushes take priority. Use **Field manual → First Week**
+to start or resume the shelter guide, including on an existing save.
+
 The prologue uses the current squad to explain controls as you play. Use **Next tip** to move on,
 **Hide** to fold tips away and **Field help** to look things up. A report, movement,
 turning and reserving a shot can advance the tips in any order. You can still withdraw,

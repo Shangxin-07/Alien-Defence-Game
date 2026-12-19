@@ -1127,7 +1127,9 @@ export class Campaign {
       this.news.push(`Back from searching${n ? `: ${n} new place${n === 1 ? "" : "s"} to scavenge` : ", with nowhere new"}`);
     } else {
       const found = arms.length ? ` (${arms.map((g) => GEAR[g].name.toLowerCase()).join(", ")})` : "";
-      this.news.push(`Back from ${runWhere(run)}: ${describeSupplies(kept)}${found}`);
+      const report = `Back from ${runWhere(run)}: ${describeSupplies(kept)}${found}`;
+      this.news.push(report);
+      if (run.place !== undefined && this.guide.tour.active) this.guide.tour.haul ??= report;
     }
   }
 
@@ -1517,6 +1519,7 @@ export class Campaign {
       layout,
     };
     this.bases.push(base);
+    if (this.bases.length === 1 && this.homeCity && this.guide.opening.mode === "guided") this.guide.tour.active = true;
     // The first base takes in everyone who has been waiting for a roof.
     for (const p of this.staff) if (p.base === null) p.base = id;
     return base;

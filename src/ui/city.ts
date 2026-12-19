@@ -1,4 +1,5 @@
 import { recoveryVisible } from "../campaign/firstWeek";
+import { foodSite, shelterStage } from "../campaign/shelter";
 import { destinationsFor, Plan, plans, shelterStory } from "../campaign/opening";
 import { briefFor } from "../missions";
 import type { Campaign, BaseRecord } from "../campaign/campaign";
@@ -102,8 +103,10 @@ export function renderCity(c: Campaign, city: City, actions: CityActions) {
   const order = actions.order;
   if (order) {
     const choices = destinationsFor(c, order.plan);
+    const recommended = order.plan === "supplies" && shelterStage(c) === "supplies" ? foodSite(c) : undefined;
     $("orderTitle").textContent = plans[order.plan][0];
     $("orderHelp").textContent = plans[order.plan][1] + " Clock paused.";
+    if (recommended) $("orderHelp").textContent = recommended.stock.food ? "The marked site has the most food. Pick any site to review the risk." : "Pick a stocked site to review the risk.";
     AREAS.forEach((name,i) => {
       const group = choices.filter(choice => choice.area === i);
       if (!group.length) return;
@@ -112,6 +115,7 @@ export function renderCity(c: Campaign, city: City, actions: CityActions) {
       stack.style.gridArea = (1 + Math.floor(slots[i]/3)) + " / " + (1 + slots[i]%3);
       for (const choice of group) {
         const b = pin(slots[i], order.plan === "respond" ? "urgent" : "supply", name, choice.label, () => order.choose(choice.id));
+        if (choice.id === recommended?.id) b.classList.add("tourFocus");
         const detail = document.createElement("span");
         detail.className = "risk";
         detail.textContent = choice.detail;
@@ -122,7 +126,8 @@ export function renderCity(c: Campaign, city: City, actions: CityActions) {
     });
     return;
   }
-  pin(4, "home", "Open base", base.name, () => actions.enterBase(base));
+  const guided = shelterStage(c);
+  pin(4, "home", guided ? "Resume shelter guide" : "Open base", base.name, () => actions.enterBase(base)).classList.toggle("tourFocus",!!guided);
   AREAS.forEach((name, i) => {
     const place = c.places.find(p => areaOf(p) === i);
     const estimate = c.assessment(i);

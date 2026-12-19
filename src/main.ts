@@ -12,7 +12,9 @@ import { saveControls } from "./ui/saves";
 import { Color, PerspectiveCamera, Raycaster, Scene, Vector2, Vector3, WebGLRenderer } from "three";
 import { ROOMS } from "./base/rooms";
 import { fitToWork } from "./campaign/staff";
-import { closeBase, openBase } from "./base/screen";
+import { shelterGuide } from "./ui/shelter";
+import { shelterStage } from "./campaign/shelter";
+import { closeBase, openBase, refreshLesson } from "./base/screen";
 import { BaseRecord, Campaign, Completion, GRANT, GRANT_DAYS } from "./campaign/campaign";
 import { BaseMarks } from "./geoscape/baseMarks";
 import { BIOMES, BIOME_ORDER, biomeAt } from "./geoscape/biomes";
@@ -102,7 +104,16 @@ const host: FightHost = {
 /** The panels opened from the command panel. To add one, see ui/panel.ts. */
 const trust = new Panel(trustPanel(host));
 const sightings = new Panel(sightingsPanel(host));
-const scavenging = new Panel(scavengePanel(host));
+const tour = shelterGuide(() => campaign, persist, () => {
+  host.closePanels();
+  enterBase(campaign.bases[0]);
+}, () => {
+  if (activeBase) leaveBase(activeBase);
+  $("openGuide").click();
+  $("guideTraining").click();
+});
+const scavenging = new Panel(scavengePanel(host,tour.team));
+$("openArmoury").addEventListener("click", () => { $("kitLesson").hidden = true; });
 const community = new Panel(communityPanel(host));
 const recovery = new Panel(recoveryPanel(host, area => {
   recovery.hide();
@@ -562,6 +573,7 @@ function enterBase(b: BaseRecord) {
     name: b.name,
     place: placeOf(b),
     layout: campaign.open(b),
+    lesson: b === campaign.bases[0] ? tour.base : undefined,
     residents: () => campaign.staff.filter(p => p.base === b.id && !p.away).map(p => ({
       id: p.id, name: p.name,
       duty: !fitToWork(p) ? "recovery" : p.job === "construction" ? "building" :
@@ -585,6 +597,7 @@ function enterBase(b: BaseRecord) {
     },
     save: () => {
       campaign.settle(b);
+      syncGuide(campaign);
       persist();
     },
     leave: () => { surveying = false; leaveBase(b); },
@@ -621,7 +634,9 @@ function showDesk() {
   $("deskScout").hidden = !scout;
   $("deskStaff").hidden = !staff;
   desk.showModal();
+  refreshLesson();
 }
+desk.addEventListener("close",refreshLesson);
 $("operations").onclick = showDesk;
 $("deskBuild").onclick = $("closeDesk").onclick = () => desk.close();
 
@@ -648,7 +663,8 @@ function planTrip(plan: Plan, opened?: () => void) {
     opened?.();
     if (plan === "scout" || plan === "supplies") {
       const target = plan === "scout" ? $("areaPicker") : $("siteList").querySelector('[aria-pressed="true"]') ?? $("siteList");
-      target.scrollIntoView({block:"center"});
+      if ($("teamLesson").hidden) target.scrollIntoView({block:"center"});
+      else $("teamLesson").scrollIntoView({block:"start"});
     }
   }};
   $("cancelOrder").onclick = () => {
@@ -668,8 +684,13 @@ for (const target of ["Staff","Armoury","Guide"]) {
   $("desk" + target).onclick = () => {
     if (!activeBase) return;
     surveying = false;
+    const checkKit = target === "Armoury" && shelterStage(campaign) === "kit";
     leaveBase(activeBase);
     $("open" + target).click();
+    if (checkKit) {
+      tour.kit();
+      $("kitLesson").scrollIntoView({block:"nearest"});
+    }
     if (target === "Guide") $("guideTraining").click();
   };
 }
@@ -768,7 +789,7 @@ function frame(now: number) {
   last = now;
   requestAnimationFrame(frame);
   if (helpOpen()) return;
-  if (screen.hidden || order || !$("recognition").hidden || saves.open || sightings.isOpen || trust.isOpen || threats.isOpen || recovery.isOpen || community.isOpen || regional.isOpen || advisers.isOpen || guide.isOpen) {
+  if (screen.hidden || order || (!$("teamLesson").hidden && scavenging.isOpen) || (!$("kitLesson").hidden && !$("armouryModal").hidden) || !$("recognition").hidden || saves.open || sightings.isOpen || trust.isOpen || threats.isOpen || recovery.isOpen || community.isOpen || regional.isOpen || advisers.isOpen || guide.isOpen) {
     if (clock.rate > 5) setRate(5);
     return;
   }

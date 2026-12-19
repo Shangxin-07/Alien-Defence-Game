@@ -19,6 +19,7 @@ export interface BaseHost {
   /** The campaign date, for the header. */
   date(): string;
   foodDays(): number;
+  lesson?(surface:boolean, placing:boolean): void;
   /** Runs the campaign clock on; returns what finished building in any base. */
   wait(days: number): { base: string; item: Item }[];
   /** Called after every change the player makes. */
@@ -275,6 +276,11 @@ function setTool(t: Tool) {
     b.setAttribute("aria-pressed", String(t.kind === "build" && b.dataset.type === t.type));
   }
   updatePreview();
+  refreshLesson();
+}
+
+export function refreshLesson() {
+  host?.lesson?.(active === 0,tool.kind === "build" && tool.type === "accessPoint");
 }
 
 for (const id of ROOM_ORDER) {
@@ -441,6 +447,7 @@ function refresh() {
   updatePalette();
   updateStats();
   updatePreview();
+  refreshLesson();
 }
 function changed() {
   host?.save();
@@ -535,6 +542,14 @@ function frame(now: number) {
   camera.updateMatrixWorld();
   if (!reducedMotion.matches) view.update(dt);
   if (!tagBox.hidden) placeTags();
+  if (!$("frontTarget").hidden) {
+    const front = [...layout.items.values()].find(i => i.type === "frontBuilding");
+    if (front) {
+      // Project onto the same plane pickCell uses, even when labels are off.
+      proj.set(front.x + front.w/2 - GRID/2, levelY(0), front.y + front.h/2 - GRID/2).project(camera);
+      $("frontTarget").style.transform = overlayTransform(proj,canvas.clientWidth,canvas.clientHeight,window.devicePixelRatio || 1) + " translate(-50%, -50%)";
+    }
+  }
   renderer.render(scene, camera);
 }
 requestAnimationFrame(frame);

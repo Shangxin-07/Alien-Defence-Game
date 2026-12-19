@@ -425,3 +425,48 @@ button:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
 #contextHelp button:hover { border-color: var(--coast); }
 #globeScreen .cardhead:has([data-help]) { flex-wrap: wrap; gap: 6px; }
 #globeScreen .cardhead [data-help] { margin-left: auto; color: var(--coast); }
+
+/* Shared by the desk, the layout view and the two planning panels. */
+.shelterLesson {
+  border: 1px solid #375467;
+  border-top: 2px solid var(--amber);
+  background: #0b1c29f7;
+  padding: 10px 13px;
+  color: var(--ink);
+  font: 13px/1.4 var(--mono);
+  text-align: left;
+  margin: 6px 0 12px;
+}
+.shelterLesson .guideAuthor { margin: 0; color: var(--coast); font-size: 11px; }
+.shelterLesson strong { display: block; color: var(--amber); font: bold 15px var(--display); }
+#teamLesson { scroll-margin-top: 14px; }
+.shelterLesson p { margin: 6px 0 9px; }
+.shelterLesson button { margin-right: 5px; padding: 5px 7px; font-size: 11px; letter-spacing: normal; }
+#baseLesson {
+  position: fixed; top: 12px; left: 50%; translate: -50% 0;
+  width: min(400px,calc(100vw - 552px)); margin: 0; z-index: 2;
+  box-shadow: 0 8px 20px #01091160;
+}
+#frontTarget {
+  pointer-events: none; position: fixed; top: 0; left: 0;
+  height: 36px; width: 36px; border: 3px solid var(--amber); border-radius: 50%;
+  background: #ffc04422; box-shadow: 0 0 15px #ffbf46;
+}
+#frontTarget::after {
+  content: "▼"; position: absolute; left: 50%; bottom: 100%; translate: -50% -3px;
+  font-size: 16px; color: var(--amber); text-shadow: 0 1px 6px black;
+}
+.tourFocus { outline: 2px solid var(--amber); outline-offset: 1px; }
+#globeScreen .cityPin.tourFocus { outline-offset: -3px; color: var(--amber); }
+@media (prefers-reduced-motion: no-preference) {
+  .tourFocus { animation: shelterPulse 1.3s ease-in-out infinite alternate; }
+  @keyframes shelterPulse { to { box-shadow: 0 0 14px #ffc14e80, inset 0 0 10px #ffc14e44; } }
+}
+@media (max-width: 880px), (max-height: 540px) {
+  #baseLesson { top: auto; bottom: 8px; width: min(360px, calc(100vw - 300px)); left: 278px; translate: 0; padding: 6px 9px; font-size: 11px; }
+  .base:has(#baseLesson:not([hidden])) .info { display:none; }
+  #baseLesson p { margin: 4px 0; }
+}
+@media (max-width: 640px) {
+  #baseLesson { left: 12px; width: calc(100vw - 24px); bottom: 147px; max-height: 17vh; overflow: auto; }
+}

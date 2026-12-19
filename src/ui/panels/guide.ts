@@ -159,6 +159,14 @@ export function guidePanel(ui: Ui, go: (target: Destination, call: number | unde
         list.append(report);
       }
       if (!finished) button(list, g.paused ? "Resume tutorial" : "Pause tutorial", () => { g.paused = !g.paused; update(); });
+      if (c.homeCity && !g.paused && !c.openCalls.length && !finished) {
+        button(list, g.tour.active ? "Resume shelter guide" : "Start shelter guide", () => {
+          if (!g.tour.active) g.tour.skipped = [];
+          g.tour.active = true;
+          ui.persist();
+          go("Build", undefined, false, () => {});
+        });
+      }
       const steps = order.filter(k => g.completed.includes(k));
       if (current) steps.unshift(current);
       if (g.paused && !finished) list.append(" Lessons paused. All field notes are available in Reference.");

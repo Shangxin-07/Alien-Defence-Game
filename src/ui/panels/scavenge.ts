@@ -12,7 +12,7 @@ import { fillTeam, teamNames } from "../people";
 const scavenging = (r: Run) => r.transferTo === undefined && !r.recruit && !r.call && !r.repair && !r.patrol && r.site !== "community";
 
 /** Scavenging: the stores, the black market, and sending people out for supplies or new places. */
-export function scavengePanel(ui: Ui): PanelSpec {
+export function scavengePanel(ui: Ui, teach?: (site:number | "search", team:Set<number>, days:number) => void): PanelSpec {
   /** A known place by id, or "search" to look for new ones. */
   let runSite: number | "search" = 1;
   const picker = $("scoutArea") as HTMLSelectElement;
@@ -137,6 +137,7 @@ export function scavengePanel(ui: Ui): PanelSpec {
     const reason = searching && runTeam.size > MAX_SEARCHERS ? `No more than ${MAX_SEARCHERS} searching at once` : campaign.checkRun(runSite, [...runTeam], runDays);
     const kind = searching ? "search" : campaign.findPlace(runSite)!.kind;
     sendState("sendRun", "runOdds", "Send them", reason, `${Math.round(cleanChance(kind, runTeam.size, runDays, campaign.watch([...runTeam]), campaign.homeCity ? campaign.day : undefined) * 100)}% chance of getting back without trouble`, campaign.dutyWarnings(runSite, [...runTeam]));
+    teach?.(runSite,runTeam,runDays);
   }
 
   $("sendRun").addEventListener("click", () => {
@@ -147,6 +148,7 @@ export function scavengePanel(ui: Ui): PanelSpec {
     const who = run.team.length === 1 ? "One person heads" : `${run.team.length} head`;
     ui.toast(run.search ? `${who} to scout ${AREAS[run.area!]}` : `${who} out to ${runWhere(run)}`);
     ui.refresh();
+    if (!$("teamLesson").hidden) $("teamLesson").scrollIntoView({block:"center"});
   });
 
   return { select: (id, area) => { runSite = id; picker.value = area === undefined ? "" : String(area); }, modal: "scavengeModal", open: "openScavenge", close: "closeScavenge", draw, summary };

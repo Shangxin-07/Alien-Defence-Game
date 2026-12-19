@@ -258,6 +258,7 @@
           <h2>Where</h2>
           <ul id="siteList" class="projects"></ul>
           <label id="areaPicker" hidden>Scout neighbourhood <select id="scoutArea"></select></label>
+          <section id="teamLesson" class="shelterLesson" aria-live="polite" hidden></section>
           <h2>How long</h2>
           <div class="seg" id="runDays"></div>
           <h2>Who goes</h2>
@@ -329,6 +330,7 @@
             <h1 id="armouryTitle">Armoury</h1>
             <button type="button" data-help="ArmouryHelp">Help</button> <button id="closeArmoury" type="button">Close</button>
           </div>
+          <section id="kitLesson" class="shelterLesson" aria-live="polite" hidden></section>
           <h2>Stores</h2>
           <div id="storeRows"></div>
           <div class="sendrow"><span id="medikitOdds" class="dim"></span><button id="makeMedikit" type="button">Make a medikit</button></div>
@@ -426,6 +428,7 @@
         <small id="deskBase"></small>
         <h2 id="deskTitle">Shelter operations</h2>
         <p id="deskBrief"></p>
+        <section id="deskLesson" class="shelterLesson" aria-live="polite" hidden></section>
         <div class="deskGrid">
           <button id="deskGuide">First Week<small id="deskNext">Follow your survivors’ lessons</small></button>
           <button id="deskBuild">Inspect &amp; build<small>Plan access, power and rooms</small></button>
@@ -446,6 +449,8 @@
       <canvas id="stage" class="stage" aria-label="Base layout, one level at a time"></canvas>
       <div id="labels" class="labels" aria-hidden="true"></div>
 
+      <section id="baseLesson" class="shelterLesson" aria-live="polite" hidden></section>
+      <div id="frontTarget" aria-hidden="true" hidden></div>
       <aside class="side">
         <section class="hud head" id="head">
           <div class="title">
